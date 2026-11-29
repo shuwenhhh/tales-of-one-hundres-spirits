@@ -51,6 +51,25 @@ TRACKS = {
         "that push the tension higher. No quiet sections, no breakdown, no slow intro: full intensity "
         "within one bar, and end on the same groove so it loops seamlessly. Create a 2-minute piece."
     ),
+    # Chapter two: the peach spirit's duel among falling blossoms.
+    "peach_battle": (
+        "Instrumental only, no vocals. Boss battle music loop for a 2D pixel-art action game: "
+        "a girl with an umbrella duels a lovesick peach-blossom spirit beside a still well in a "
+        "moonlit Chinese garden. Led by a string orchestra: tense, urgent and beautiful, like the "
+        "dramatic climax of a Chinese animated-film score. E minor, 138 BPM, driving from the first "
+        "bar. Violins and violas play a fast, restless spiccato ostinato in sixteenth notes that "
+        "never stops; cellos and double basses dig in with strong marcato accents and a pulsing "
+        "low line. Above them, a soaring, singing melody in minor carried by the first violins in "
+        "octaves together with a solo erhu: long held notes and wide rising leaps, passionate and "
+        "aching, memorable enough to hum. Guzheng glissando sweeps and quick harp runs rush "
+        "between phrases like gusts of petals. Percussion supports without dominating: taiko and "
+        "dagu on the strong beats, a steady frame-drum pulse, timpani rolls and cymbal swells "
+        "into each new phrase. Every four bars the whole string section lands a heavy accented "
+        "chord together with the drums. Intense and dramatic, but lyrical and elegant, never "
+        "harsh, no electric guitars, no brass fanfares. No quiet breakdown and no slow intro: "
+        "the ostinato starts at full energy in the first bar, and the piece ends on the same "
+        "groove so it loops seamlessly. Create a 2-minute piece."
+    ),
 }
 
 

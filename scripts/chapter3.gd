@@ -9,6 +9,7 @@ const BOSS_CAST := preload("res://assets/chapter3/pixel/qingyan_cast.png")
 const FIRE_IDLE := preload("res://assets/chapter3/pixel/foxfire_b_idle.png")
 const FIRE_CHARGE := preload("res://assets/chapter3/pixel/foxfire_b_charge.png")
 const FONT := preload("res://assets/chapter1/chinese.ttc")
+const LANG := preload("res://scripts/lang.gd")
 
 const FLOOR := 438.0
 const WALK_SPEED := 120.0
@@ -154,7 +155,7 @@ func _start_lines(text: Array[String], next_phase: String) -> void:
 	walk.stop_audio()
 	dialogue_box.show_line(lines[0])
 	if not test_mode and next_phase == "battle":
-		JOURNEY.meet_chapter("res://chapter3.tscn", lines)
+		JOURNEY.meet_chapter("res://chapter3.tscn", text)
 
 func _next_line() -> void:
 	line_index += 1
@@ -385,7 +386,7 @@ func _damage_player() -> void:
 		walk.stop_audio()
 
 func _label(value: String, at: Vector2, size := 16, color := Color("eee4d0")) -> void:
-	draw_string(FONT, at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	draw_string(FONT, at, LANG.t(value), HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 func _fire(at: Vector2, charged := false, reflected := false) -> void:
 	var texture := FIRE_CHARGE if charged else FIRE_IDLE
@@ -450,7 +451,7 @@ func _draw() -> void:
 		draw_texture_rect(umbrella, Rect2(-9, -4, 60, 11), false)
 		draw_set_transform(Vector2.ZERO)
 	_label("CHAPTER 3 · FOX WEDDING", Vector2(25, 34), 18)
-	_label("HEALTH  " + "●".repeat(hp) + "○".repeat(MAX_PLAYER_HP - hp), Vector2(25, 61), 16, Color("eec9aa"))
+	_label(LANG.t("HEALTH") + "  " + "●".repeat(hp) + "○".repeat(MAX_PLAYER_HP - hp), Vector2(25, 61), 16, Color("eec9aa"))
 	if phase == "battle":
 		_label("Foxfire", Vector2(405, 33), 16)
 		draw_rect(Rect2(350, 43, 260, 8), Color("382b3c"))

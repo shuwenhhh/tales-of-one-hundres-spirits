@@ -1,5 +1,7 @@
 extends RefCounted
 
+const LANG := preload("res://scripts/lang.gd")
+
 # Append future friends here; use chapter scene paths as stable progress keys.
 const ENTRIES := [
 	{
@@ -39,6 +41,40 @@ const ENTRIES := [
 		"story": "Xiaoyu followed a red lantern while looking for shelter. Qingyan stood in the road, wearing a white fox mask and a length of red thread around his wrist. He warned her that she had wandered somewhere unsafe.\n\nRain carried a thread to her shoes. Qingyan called it a threshold, though even he thought it was rather thin. He did not attack because she had spoken out of turn: he was trying to push her out before the ceremony drew her farther in.\n\nXiaoyu raised her umbrella against the thread and the foxfire. When the flames fell quiet, the mountain road and its strange wedding remained. This encounter records the beginning of Qingyan's story; the promises behind his mask are still waiting to be understood."
 	}
 ]
+
+# Chinese for the entries above, by scene and field.
+const ZH := {
+	"res://chapter0.tscn": {
+		"name": "伞妖", "chapter": "拾来的伞", "role": "一把旧蓝伞",
+		"intro": "大门紧闭的老宅外，有什么东西在木箱里敲个不停。",
+		"summary": "十滴雨，带回了一个熟悉的老声音。",
+		"story": "那户人家搬走时，蓝伞被留在了木箱里。它一直盼着再淋一次雨。小语替它接住了十滴雨。往后就算是晴天，她们也一起走。"
+	},
+	"res://chapter1.tscn": {
+		"name": "外婆", "chapter": "未见之春", "chapter_title": "无尽之丝", "role": "一只等待翅膀的蚕",
+		"intro": "雨里，一位老婆婆坐在纺车旁。她说自己烫得厉害，可她没有水壶，夜也很冷。",
+		"summary": "她结茧，是为了变成新的模样。还没见到天空，丝就被抽走了。小语留下来听她说完；外婆终于听见了雨声。",
+		"story": "外婆曾经是一只蚕。她结了茧，以为那是等翅膀长出来的小屋。可人们把茧放进滚水，抽走了丝。她始终没能看见外面的天。\n\n许久以后，那阵灼热的记忆仍然困着她。她坐在冷雨中的纺车旁，要雨再加把劲。她的恐惧化成白丝，在身边抽打。\n\n小语无法改变已经发生的事，也找不到能让它变得公平的话。可她还是听完了。等白丝安静下来，外婆终于分清了雨声和记忆里的水声。她请小语记住其他的蚕：它们也曾等着翅膀。"
+	},
+	"res://chapter2.tscn": {
+		"name": "桃花妖", "chapter": "桃花雨", "role": "守着一句没说出口的邀请",
+		"intro": "安静的井边，一位妖灵请小语别把水弄皱。花影底下，似乎还留着谁的倒影。",
+		"summary": "她想等花开得更好看些再开口。她想邀请的那个人，却不会再来了。水面动了的时候，小语说，愿意陪她坐一会儿。",
+		"story": "曾有一位客人到桃园里读诗。桃花妖躲在树后看着。每个傍晚，她都想请他明晚再来；每个傍晚，她又决定等花开得更好看一点。\n\n后来他不再来了。她把他的倒影留在静止的水里，仿佛一圈涟漪就会把他带走。她用花枝和风守着那片安静，说不出那句从未说出口的话。\n\n水终于动了。她承认，这一回留不住他了。小语没有许诺把他带回来，只说愿意在园子里陪她坐一会儿。桃花妖问了她的名字，然后祝她一路平安。"
+	},
+	"res://chapter3.tscn": {
+		"name": "青砚", "chapter": "狐嫁", "role": "细线边界上的蒙面引路人",
+		"intro": "下着雨的山路上，一个戴白狐面具的男人叫小语站住。一根红线漂到了她的鞋边。",
+		"summary": "小语只想找个地方避雨。青砚想把她拦在婚礼的边界之外。狐火安静下来了，红线却仍然通向前方。",
+		"story": "小语为了避雨，跟着一盏红灯笼往前走。青砚站在路中央，戴着白狐面具，手腕上缠着一段红线。他警告她，她闯进了不安全的地方。\n\n雨水把一根红线冲到她的鞋边。青砚说那是门槛，尽管连他自己也觉得太细了些。他出手，并不是因为她说错了话：他想在仪式把她拉得更深之前，先把她推出去。\n\n小语举起伞，挡住红线和狐火。火焰安静下来之后，山路和那场奇怪的婚礼还在。这次相遇只是青砚故事的开头；他面具后面的那些承诺，还等着被人明白。"
+	}
+}
+
+# The entry's text in the chosen language.
+static func text(entry: Dictionary, field: String) -> String:
+	if LANG.is_zh() and ZH.has(entry.scene) and ZH[entry.scene].has(field):
+		return ZH[entry.scene][field]
+	return entry.get(field, "")
 
 static func find(scene: String) -> Dictionary:
 	for entry in ENTRIES:

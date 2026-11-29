@@ -62,6 +62,8 @@ var hit_fx = preload("res://scripts/hit_spark.gd").new()
 const BLOOM := preload("res://scripts/bloom_burst.gd")
 var bloom = BLOOM.new()
 const FX_LAYER := preload("res://scripts/fx_layer.gd")
+const KeyHints := preload("res://scripts/key_hints.gd")
+const LANG := preload("res://scripts/lang.gd")
 var fx_layer = FX_LAYER.new()
 var juice = preload("res://scripts/impact_juice.gd").new()
 var cotton = preload("res://scripts/cotton_burst.gd").new()
@@ -284,11 +286,12 @@ func start_dialogue(lines: Array[String], next_phase: String):
 	vy = 0
 	player.y = FLOOR_Y
 	dialogue_box.show_line(dialogue[0])
+	# The journal keeps the lines as written, so it can show them in either language.
 	if not test_mode:
 		if next_phase == "battle":
-			JOURNEY.meet_chapter("res://chapter1.tscn", dialogue)
+			JOURNEY.meet_chapter("res://chapter1.tscn", lines)
 		elif next_phase == "peace" and resolve <= 0:
-			JOURNEY.complete_chapter("res://chapter1.tscn", dialogue)
+			JOURNEY.complete_chapter("res://chapter1.tscn", lines)
 
 func next_line():
 	line_index += 1
@@ -677,6 +680,7 @@ func damage_player(source_x: float = INF, from_above: bool = false):
 		block_hit()
 		return
 	hp -= 1
+	popups.append({"at": player + Vector2(-16.0, -78.0), "text": "-1 ●", "age": 0.0, "color": Color(1.0, 0.82, 0.45)})
 	invulnerable = 1.2
 	motion.flinch()
 	shake_time = 0.18
@@ -736,7 +740,7 @@ func win_battle():
 	], "peace")
 
 func words(text: String, pos: Vector2, size: int = 16, color: Color = Color("d6dce8")):
-	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	draw_string(font, pos, LANG.t(text), HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 func panel(rect: Rect2):
 	draw_style_box(panel_style(), rect)
@@ -826,7 +830,7 @@ func _draw():
 	world_transform(Vector2.ZERO)
 	# The red silhouette is redrawn over her on its own layer: full red at first, then fading.
 	boss_silhouette = [(boss_origin_now + world_offset).round(), boss_angle, boss_zoom, boss_texture, boss_rect]
-	boss_flash_layer.flash(Color(1.0, 0.1, 0.08), 0.0 if show_worker else minf(1.0, hurt * 1.8) * 0.92)
+	boss_flash_layer.hit_flash(0.0 if show_worker else hurt)
 	if phase == "battle" and boss_state in ["cast","diagonal_cast","volley"]:
 		var hand = boss + Vector2(boss_direction * 55, -34)
 		if boss_state == "diagonal_cast":
@@ -859,17 +863,19 @@ func _draw():
 		var popup_at: Vector2 = popup.at + Vector2(0, -46.0 * (1.0 - pow(1.0 - floated, 2.0)))
 		var popup_size: int = 34 if popup.age < 0.08 else 26
 		words(popup.text, popup_at + Vector2(2, 2), popup_size, Color(0.15, 0.02, 0.05, 1.0 - floated))
-		words(popup.text, popup_at, popup_size, Color(1.0, 0.32, 0.26, 1.0 - floated * floated))
+		words(popup.text, popup_at, popup_size, Color(popup.get("color", Color(1.0, 0.32, 0.26)), 1.0 - floated * floated))
 	world_offset = Vector2.ZERO
 	world_transform(Vector2.ZERO)
 	if screen_flash > 0.0 and not reduce_shake:
-		draw_rect(Rect2(0, 0, 960, 540), Color(1, 1, 1, 0.16 * screen_flash / SCREEN_FLASH_TIME))
+		draw_rect(Rect2(0, 0, 960, 540), Color(1, 1, 1, 0.3 * screen_flash / SCREEN_FLASH_TIME))
 	panel(Rect2(18, 16, 340, 64))
 	words("CHAPTER 1 · ENDLESS THREADS", Vector2(30, 40), 18)
-	words("HEALTH  " + "●".repeat(hp) + "○".repeat(6 - hp), Vector2(30, 65), 16, Color("d6b68a"))
+	words(LANG.t("HEALTH") + "  " + "●".repeat(hp) + "○".repeat(6 - hp), Vector2(30, 65), 16, Color("d6b68a"))
 	panel(Rect2(755, 16, 187, 64))
-	words("[1] Umbrella: " + ("On" if equipped else "Off") + "  [L] Guard", Vector2(770, 40), 13)
-	words("[M] Memories  " + ("1 / 1" if memory else "0 / 1"), Vector2(770, 65))
+	words("[1] Umbrella: On" if equipped else "[1] Umbrella: Off", Vector2(770, 40))
+	if phase == "battle":
+		KeyHints.draw(self, font, [["J", "Attack", attack > 0.0], ["L", "Guard", guarding], ["Shift", "Dodge", dash > 0.0]])
+	words(LANG.t("[M] Memories") + "  " + ("1 / 1" if memory else "0 / 1"), Vector2(770, 65))
 	if phase == "battle":
 		words("Grandmother's Grief", Vector2(420, 34), 16)
 		draw_rect(Rect2(350, 44, 260, 8), Color("273145"))

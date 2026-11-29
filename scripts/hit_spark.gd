@@ -113,15 +113,21 @@ func draw(canvas: CanvasItem) -> void:
 			var along := Vector2.UP if b.upright else Vector2(b.facing, 0).rotated(b.tilt * b.facing)
 			var across := along.orthogonal()
 			var cross := 0.85 if b.upright else 0.55
-			for pass_spec in [[18.0, 0.45, glow], [6.5, 1.0, Color.WHITE]]:
-				var width: float = pass_spec[0] * (1.0 - k) * size * 0.6
-				var color := Color(pass_spec[2], pass_spec[1] * (1.0 - k))
-				canvas.draw_line(at - along * reach, at + along * reach, color, width, true)
-				canvas.draw_line(at - across * reach * cross, at + across * reach * cross, color, width * 0.75, true)
+			# Needle-thin blades, widest at the contact point and tapering to nothing:
+			# a long one along the strike and a short one across it.
+			for pass_spec in [[15.0, 0.4, glow], [6.0, 1.0, Color.WHITE]]:
+				var half: float = pass_spec[0] * (1.0 - k) * size * 0.5
+				# Too thin to triangulate once it has all but faded.
+				if half < 1.0:
+					continue
+				var color := Color(pass_spec[2], pass_spec[1] * (1.0 - k * k))
+				var long := reach * 1.9
+				canvas.draw_colored_polygon(PackedVector2Array([at - along * long, at + across * half, at + along * long, at - across * half]), color)
+				canvas.draw_colored_polygon(PackedVector2Array([at - across * reach * cross, at + along * half * 0.75, at + across * reach * cross, at - along * half * 0.75]), color)
 		if age < FLASH:
 			var f := 1.0 - age / FLASH
-			canvas.draw_circle(at, (20.0 + 16.0 * f) * size, Color(glow, 0.2 * f), true, -1.0, true)
-			canvas.draw_circle(at, (7.0 + 9.0 * f) * size, Color(1, 1, 1, 0.8 * f), true, -1.0, true)
+			canvas.draw_circle(at, (34.0 + 26.0 * f) * size, Color(glow, 0.3 * f), true, -1.0, true)
+			canvas.draw_circle(at, (16.0 + 14.0 * f) * size, Color(1, 1, 1, 0.95 * f), true, -1.0, true)
 		for spark: Dictionary in b.sparks:
 			var left: float = 1.0 - age / spark.life
 			if left <= 0.0:

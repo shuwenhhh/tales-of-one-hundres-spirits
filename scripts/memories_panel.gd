@@ -5,6 +5,7 @@ signal replay_requested(scene: String)
 
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const FRIENDS := preload("res://scripts/friend_stories.gd")
+const LANG := preload("res://scripts/lang.gd")
 var cards: Array[Control] = []
 
 func _ready() -> void:
@@ -59,10 +60,10 @@ func _ready() -> void:
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		details.add_theme_constant_override("separation", 7)
 		row.add_child(details)
-		add_label(details, entry.name if known else "???", 23, Color("ead8b5") if known else Color("858ca0"))
-		add_label(details, entry.role if known else "Not yet met", 13, Color("aeb2c8"))
+		add_label(details, FRIENDS.text(entry, "name") if known else "???", 23, Color("ead8b5") if known else Color("858ca0"))
+		add_label(details, FRIENDS.text(entry, "role") if known else LANG.t("Not yet met"), 13, Color("aeb2c8"))
 		var body := RichTextLabel.new()
-		body.text = entry.summary if cleared else (entry.intro if known else "An empty page. A friend and a story still wait beyond the rain.")
+		body.text = FRIENDS.text(entry, "summary") if cleared else (FRIENDS.text(entry, "intro") if known else LANG.t("An empty page. A friend and a story still wait beyond the rain."))
 		body.fit_content = true
 		body.scroll_active = false
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -73,10 +74,10 @@ func _ready() -> void:
 			var actions := HBoxContainer.new()
 			actions.add_theme_constant_override("separation", 12)
 			details.add_child(actions)
-			add_action(actions, "Read Story", func() -> void: story_requested.emit(entry.scene))
-			add_action(actions, "Replay Chapter", func() -> void: replay_requested.emit(entry.scene))
+			add_action(actions, LANG.t("Read Story"), func() -> void: story_requested.emit(entry.scene))
+			add_action(actions, LANG.t("Replay Chapter"), func() -> void: replay_requested.emit(entry.scene))
 		else:
-			add_label(details, "Story unfinished" if known else "", 12, Color("8e96a9"))
+			add_label(details, LANG.t("Story unfinished") if known else "", 12, Color("8e96a9"))
 
 func add_label(parent: Node, text: String, font_size: int, color: Color) -> void:
 	var label := Label.new()

@@ -2,6 +2,7 @@ extends Control
 
 # Shared presentation only: chapter scripts still own story events and branches.
 const FONT := preload("res://assets/chapter1/chinese.ttc")
+const LANG := preload("res://scripts/lang.gd")
 const IVORY := Color("e7dbc3")
 var name_label: Label
 var body_label: RichTextLabel
@@ -73,31 +74,34 @@ static func split_line(raw: String) -> Dictionary:
 	return {"speaker": "", "text": raw}
 
 static func merge_lines(source: Array[String], keep_opening: int = 0) -> Array[String]:
+	# Lines are merged in the language being shown, so each box is a sensible length.
 	var result: Array[String] = []
 	for i in range(source.size()):
-		var current := split_line(source[i])
+		var shown := LANG.t(source[i])
+		var current := split_line(shown)
 		if i >= keep_opening and not result.is_empty():
 			var previous := split_line(result[-1])
-			var chinese: bool = current.speaker in ["小语", "外婆", "桃花妖", "青砚"] or source[i].begins_with("（")
+			var chinese := LANG.has_cjk(shown)
 			var limit := 64 if chinese else 160
 			if previous.speaker == current.speaker and previous.text.length() + current.text.length() < limit:
 				result[-1] += ("" if chinese else " ") + current.text
 				continue
-		result.append(source[i])
+		result.append(shown)
 	return result
 
 func show_line(raw: String) -> void:
+	raw = LANG.t(raw)
 	var entry := split_line(raw)
 	speaker = entry.speaker
 	text = entry.text
-	var chinese: bool = speaker in ["小语", "外婆", "桃花妖", "青砚"] or raw.begins_with("（")
+	var chinese := LANG.has_cjk(raw)
 	name_label.text = speaker if not speaker.is_empty() else ("旁白" if chinese else "Narration")
 	var accent := Color("e9c58b")
 	if speaker in ["Xiaoyu", "小语"]:
 		accent = Color("a8d6e0")
 	elif speaker in ["桃花妖", "Hibiscus", "Peach Spirit"]:
 		accent = Color("e9adc6")
-	elif speaker == "青砚":
+	elif speaker in ["青砚", "Qingyan"]:
 		accent = Color("e8b7a6")
 	elif speaker.is_empty():
 		accent = Color("bcb6be")

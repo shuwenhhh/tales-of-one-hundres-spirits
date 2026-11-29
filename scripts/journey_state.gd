@@ -3,6 +3,7 @@ extends RefCounted
 const PATH := "user://journey.cfg"
 const SETTINGS := "user://settings.cfg"
 const SAVE_VERSION := 2
+const LANG := preload("res://scripts/lang.gd")
 const CHAPTERS: Array[String] = ["res://chapter1.tscn", "res://chapter2.tscn", "res://chapter3.tscn"]
 
 const ORDER: Array[String] = ["res://chapter0.tscn", "res://chapter1.tscn", "res://chapter2.tscn", "res://chapter3.tscn"]
@@ -125,9 +126,9 @@ static func recorded_dialogue(scene: String) -> String:
 			var lines: Array[String] = []
 			for entry in raw:
 				if entry is String:
-					lines.append(entry)
+					lines.append(LANG.t(entry))
 			if not lines.is_empty():
-				sections.append(("THE ENCOUNTER" if kind == "opening" else "AFTER THE STORM") + "\n\n" + "\n\n".join(lines))
+				sections.append(LANG.t("THE ENCOUNTER" if kind == "opening" else "AFTER THE STORM") +"\n\n" + "\n\n".join(lines))
 	return "\n\n".join(sections)
 
 static func preferences() -> ConfigFile:

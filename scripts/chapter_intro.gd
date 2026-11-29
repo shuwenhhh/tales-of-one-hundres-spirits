@@ -1,6 +1,7 @@
 extends Control
 
 const NEXT_SCENE := "res://chapter1.tscn"
+const LANG := preload("res://scripts/lang.gd")
 var leaving: bool = false
 var ready_to_continue: bool = false
 var fade: Tween
@@ -8,6 +9,8 @@ var fade: Tween
 @onready var prompt: Label = $Prompt
 
 func _ready() -> void:
+	for label: Label in [$ChapterLabel, $EnglishTitle, prompt]:
+		label.text = LANG.t(label.text)
 	fade = create_tween()
 	fade.tween_property(veil, "color:a", 0.0, 1.6).set_trans(Tween.TRANS_SINE)
 	fade.tween_callback(func() -> void: ready_to_continue = true)
@@ -50,5 +53,5 @@ func _change_scene() -> void:
 		push_error("Unable to open chapter one: %s" % result)
 		leaving = false
 		veil.color.a = 0.0
-		prompt.text = "Could not enter the chapter. Click to try again."
+		prompt.text = LANG.t("Could not enter the chapter. Click to try again.")
 		prompt.modulate.a = 1.0

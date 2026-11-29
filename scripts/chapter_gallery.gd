@@ -5,6 +5,7 @@ signal story_requested(scene: String)
 
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const FRIENDS := preload("res://scripts/friend_stories.gd")
+const LANG := preload("res://scripts/lang.gd")
 var cards: Array[Control] = []
 var continue_button: Button
 
@@ -70,17 +71,17 @@ func _ready() -> void:
 			hidden.modulate = Color("747b90")
 			artwork.add_child(hidden)
 			hidden.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		caption(column, "CHAPTER %02d" % [index], 12, Color("a8adbc"))
-		caption(column, entry.get("chapter_title", entry.chapter) if known else "???", 14, Color("eee1c9"))
-		caption(column, "Continue here" if current else ("Completed" if complete else "Not reached"), 13, Color("e7c37b") if current else Color("9da3b2"))
+		caption(column, LANG.t("CHAPTER %02d") % [index], 12, Color("a8adbc"))
+		caption(column, FRIENDS.text(entry, "chapter_title" if entry.has("chapter_title") else "chapter") if known else "???", 14, Color("eee1c9"))
+		caption(column, LANG.t("Continue here" if current else ("Completed" if complete else "Not reached")), 13, Color("e7c37b") if current else Color("9da3b2"))
 		if current:
-			continue_button = action_button(column, "Continue", func() -> void: chapter_requested.emit(entry.scene))
+			continue_button = action_button(column, LANG.t("Continue"), func() -> void: chapter_requested.emit(entry.scene))
 		elif complete:
 			var actions := HBoxContainer.new()
 			actions.add_theme_constant_override("separation", 5)
 			column.add_child(actions)
-			action_button(actions, "Read Story", func() -> void: story_requested.emit(entry.scene))
-			action_button(actions, "Replay", func() -> void: chapter_requested.emit(entry.scene))
+			action_button(actions, LANG.t("Read Story"), func() -> void: story_requested.emit(entry.scene))
+			action_button(actions, LANG.t("Replay"), func() -> void: chapter_requested.emit(entry.scene))
 		else:
 			var space := Control.new()
 			space.custom_minimum_size.y = 32

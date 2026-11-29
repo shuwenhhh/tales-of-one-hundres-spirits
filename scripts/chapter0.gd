@@ -11,6 +11,7 @@ const FLOOR_Y := 435.0
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const CANOPY := preload("res://assets/chapter0/encounter/sky_canopy.png")
 const TRANSITION := preload("res://scripts/scene_transition.gd")
+const LANG := preload("res://scripts/lang.gd")
 const LINES: Array[String] = [
 	"伞妖：哎哟。多谢！我这只脚都坐麻了。",
 	"小语：你只有一只脚，还能把箱子晃得这么响？",
@@ -229,7 +230,7 @@ func _draw() -> void:
 			hint = "伞妖加入同行   ·   向右进入第一章"
 		elif in_reach():
 			hint = "点击晃动的木箱"
-		draw_string(FONT, Vector2(0, 507), hint, HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color("efdfc6"))
+		draw_string(FONT, Vector2(0, 507), LANG.t(hint), HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color("efdfc6"))
 
 func draw_spirit(foot: Vector2, progress: float) -> void:
 	var emerging := smoothstep(0, 0.18, progress)
@@ -261,4 +262,4 @@ func draw_rain_game() -> void:
 	var hint := "左右移动   ·   Shift 冲刺"
 	if result_time > 0 and missed:
 		hint = "漏接了，再来一轮！"
-	draw_string(FONT, Vector2(0, 507), "%s     %d / %d" % [hint,caught,SKY_X.size()], HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color("efdfc6"))
+	draw_string(FONT, Vector2(0, 507), "%s     %d / %d" % [LANG.t(hint),caught,SKY_X.size()], HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color("efdfc6"))

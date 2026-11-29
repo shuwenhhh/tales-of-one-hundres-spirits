@@ -64,14 +64,18 @@ var attack_cooldown := 0.0
 var hit_this_swing := false
 const BOSS_FLASH_TIME := 0.42
 var boss_flash := 0.0
+var battle_bgm = preload("res://scripts/bgm.gd").new()
 var hit_fx = preload("res://scripts/hit_spark.gd").new()
 const BLOOM := preload("res://scripts/bloom_burst.gd")
 var bloom = BLOOM.new()
 const FX_LAYER := preload("res://scripts/fx_layer.gd")
+const KeyHints := preload("res://scripts/key_hints.gd")
+const LANG := preload("res://scripts/lang.gd")
 var fx_layer = FX_LAYER.new()
 var juice = preload("res://scripts/impact_juice.gd").new()
 var cotton = preload("res://scripts/cotton_burst.gd").new()
 var hit_stop := 0.0
+var hit_stop_in_tests := false
 var reduce_shake := false
 # Holding L / S / Down opens the umbrella as a shield against the boss in front
 # and petals from above. Opening it just before the hit lands is a perfect guard.
@@ -142,6 +146,7 @@ func _ready() -> void:
 	weather.reset(Vector2(960, 540))
 	walk.setup_audio(self)
 	combat_sounds.setup(self)
+	battle_bgm.setup(self, "res://assets/audio/music/peach_battle.mp3", -8.0)
 	boss_flash_layer.painter = draw_boss_silhouette
 	add_child(boss_flash_layer)
 	fx_layer.painter = draw_fx
@@ -238,9 +243,9 @@ func start_lines(text: Array[String], next: String) -> void:
 	dialogue_box.show_line(lines[0])
 	if not test_mode:
 		if next == "battle":
-			JOURNEY.meet_chapter("res://chapter2.tscn", lines)
+			JOURNEY.meet_chapter("res://chapter2.tscn", text)
 		elif next == "peace" and grief <= 0:
-			JOURNEY.complete_chapter("res://chapter2.tscn", lines)
+			JOURNEY.complete_chapter("res://chapter2.tscn", text)
 
 func next_line() -> void:
 	line += 1
@@ -273,6 +278,7 @@ func begin_battle() -> void:
 
 func _process(delta: float) -> void:
 	weather.advance(delta)
+	battle_bgm.update(phase == "battle", delta, paused)
 	if not paused:
 		hit_fx.advance(delta)
 		bloom.advance(delta)
@@ -299,6 +305,9 @@ func _physics_process(delta: float) -> void:
 		walk.stop_audio()
 		combat_sounds.stop_all()
 		return
+	if test_mode and not hit_stop_in_tests:
+		# Scripted checks step the fight by hand and must not lose a step to the freeze.
+		hit_stop = 0.0
 	if hit_stop > 0.0:
 		# Freeze the fight for a few frames so each blow lands with weight.
 		hit_stop = maxf(0.0, hit_stop - delta)
@@ -631,6 +640,7 @@ func damage_player(from_rain: bool) -> void:
 		return
 	if not from_rain:
 		hp -= 1
+		popups.append({"at": Vector2(x - 16.0, y - 78.0), "text": "-1 ●", "age": 0.0, "color": Color(1.0, 0.82, 0.45)})
 		motion.flinch()
 		juice.punch(Vector2(x, y - 32.0), 0.7)
 		var away := -1.0 if x <= boss_x else 1.0
@@ -663,7 +673,7 @@ func draw_fx(canvas: CanvasItem) -> void:
 	hit_fx.draw(canvas)
 
 func label(text: String, at: Vector2, size := 16, color := Color("e8e5ea")) -> void:
-	draw_string(FONT, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	draw_string(FONT, at, LANG.t(text), HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 func _draw() -> void:
 	weather.draw(self)
@@ -699,7 +709,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	# The red silhouette is redrawn over her on its own layer: full red at first, then fading.
 	boss_silhouette = [boss_origin, Vector2(-boss_facing, 1), boss_tex, boss_rect]
-	boss_flash_layer.flash(Color(1.0, 0.1, 0.08), minf(1.0, hurt * 1.8) * 0.92)
+	boss_flash_layer.hit_flash(hurt)
 	if boss_state in ["branch_prepare", "counter_prepare"] and warning_played:
 		var branch_tip := Vector2(roundf(boss_x - boss_facing * 46.0), roundf(FLOOR - 135.0 + boss_air_y))
 		draw_circle(branch_tip, 10.0, Color(1.0, 0.86, 0.62, 0.32))
@@ -761,14 +771,15 @@ func _draw() -> void:
 		var popup_at: Vector2 = popup.at + Vector2(0, -46.0 * (1.0 - pow(1.0 - floated, 2.0)))
 		var popup_size: int = 34 if popup.age < 0.08 else 26
 		label(popup.text, popup_at + Vector2(2, 2), popup_size, Color(0.15, 0.02, 0.05, 1.0 - floated))
-		label(popup.text, popup_at, popup_size, Color(1.0, 0.32, 0.26, 1.0 - floated * floated))
+		label(popup.text, popup_at, popup_size, Color(popup.get("color", Color(1.0, 0.32, 0.26)), 1.0 - floated * floated))
 	fx_layer.visible = not paused
 	label("CHAPTER 2 · PEACH BLOSSOM RAIN", Vector2(28, 35), 17)
-	label("HEALTH  " + "●".repeat(hp) + "○".repeat(6 - hp), Vector2(28, 61), 16, Color("eec9aa"))
+	label(LANG.t("HEALTH") + "  " + "●".repeat(hp) + "○".repeat(6 - hp), Vector2(28, 61), 16, Color("eec9aa"))
 	if phase == "battle":
 		label("Peach Spirit's Grief", Vector2(430, 34), 16)
 		draw_rect(Rect2(350, 44, 260, 8), Color("384055"))
 		draw_rect(Rect2(350, 44, 260.0 * grief / MAX_GRIEF, 8), Color("d89bb8").lerp(Color(1.0, 0.25, 0.2), clampf(boss_flash / BOSS_FLASH_TIME, 0.0, 1.0)))
+		KeyHints.draw(self, FONT, [["J", "Attack", attack_time > 0.0], ["L", "Guard", guarding], ["Shift", "Dodge", dash_time > 0.0]])
 	if phase == "failed":
 		label("Petals cover the path... Press R to retry", Vector2(270, 270), 22)
 	if freeze_time > 0.0 and phase == "battle":
