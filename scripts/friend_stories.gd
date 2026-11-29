@@ -39,6 +39,14 @@ const ENTRIES := [
 		"intro": "On a rainy mountain road, a man in a white fox mask tells Xiaoyu to stop. A red thread has drifted to her shoes.",
 		"summary": "Xiaoyu only wanted shelter. Qingyan tried to keep her beyond the wedding's boundary. The foxfire has fallen quiet, but the red thread still leads onward.",
 		"story": "Xiaoyu followed a red lantern while looking for shelter. Qingyan stood in the road, wearing a white fox mask and a length of red thread around his wrist. He warned her that she had wandered somewhere unsafe.\n\nRain carried a thread to her shoes. Qingyan called it a threshold, though even he thought it was rather thin. He did not attack because she had spoken out of turn: he was trying to push her out before the ceremony drew her farther in.\n\nXiaoyu raised her umbrella against the thread and the foxfire. When the flames fell quiet, the mountain road and its strange wedding remained. This encounter records the beginning of Qingyan's story; the promises behind his mask are still waiting to be understood."
+	},
+	{
+		"scene": "res://chapter4.tscn", "name": "Faceless Spirit", "chapter": "BORROWED SMILES",
+		"background": preload("res://assets/chapter4/rain_market.png"),
+		"portrait": preload("res://assets/chapter4/paper_stand.png"), "role": "A spirit with a borrowed smile",
+		"intro": "A small spirit greets each stranger with a different face.",
+		"summary": "A lollipop brought back the taste of a summer shared with friends.",
+		"story": "The spirit practiced every smile until it forgot what it liked. After the fight Xiaoyu bumped into it. It was still choosing an angry face when she offered it a lollipop. The sweetness recalled a summer with friends who already loved it. This time the smile came by itself."
 	}
 ]
 
@@ -67,6 +75,12 @@ const ZH := {
 		"intro": "下着雨的山路上，一个戴白狐面具的男人叫小语站住。一根红线漂到了她的鞋边。",
 		"summary": "小语只想找个地方避雨。青砚想把她拦在婚礼的边界之外。狐火安静下来了，红线却仍然通向前方。",
 		"story": "小语为了避雨，跟着一盏红灯笼往前走。青砚站在路中央，戴着白狐面具，手腕上缠着一段红线。他警告她，她闯进了不安全的地方。\n\n雨水把一根红线冲到她的鞋边。青砚说那是门槛，尽管连他自己也觉得太细了些。他出手，并不是因为她说错了话：他想在仪式把她拉得更深之前，先把她推出去。\n\n小语举起伞，挡住红线和狐火。火焰安静下来之后，山路和那场奇怪的婚礼还在。这次相遇只是青砚故事的开头；他面具后面的那些承诺，还等着被人明白。"
+	},
+	"res://chapter4.tscn": {
+		"name": "纸灯妖", "chapter": "借来的笑脸", "role": "一张借来的笑脸",
+		"intro": "一只小妖怪，对每个陌生人都换一张不同的脸。",
+		"summary": "一根棒棒糖，带回了和朋友们一起过的那个夏天的味道。",
+		"story": "这只妖怪把每一种笑都练熟了，却忘了自己喜欢什么。打完之后，小语不小心撞了它一下。它还在挑一张生气的脸，她已经递来一根棒棒糖。那股甜味让它想起一个夏天：那时的朋友们本来就喜欢它。这一回，笑是自己出来的。"
 	}
 }
 
