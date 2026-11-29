@@ -1,0 +1,471 @@
+"""Generate extra sprite sheets for the Wisteria Spirit and Xiaoyu with Gemini image models.
+
+Usage:
+    python tools/generate_sprites_gemini.py reaction      # one sheet
+    python tools/generate_sprites_gemini.py               # every sheet
+
+Each sheet is drawn from the shipped source sheets as identity references and
+saved untouched as <folder>/source.jpg or .png. Gemini does not write transparency, so
+the sheets are asked for on flat magenta; tools/normalize_wisteria_extra.py and
+tools/normalize_xiaoyu_moves.py key that out and slice the game frames.
+
+The key is read like tools/generate_bgm_gemini.py: GEMINI_API_KEY in the
+environment or in the git-ignored .env. Results differ on every call.
+"""
+from pathlib import Path
+import argparse
+import base64
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+WISTERIA = ROOT / "assets/chapter2/wisteria"
+MODEL = "gemini-3-pro-image"
+ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent"
+REFERENCES = [WISTERIA / "single_hand/cast_source.png", WISTERIA / "single_hand/move_source.png"]
+
+IDENTITY = (
+    "Production animation sprite sheet for an existing 2D pixel-art game. The two input images are the "
+    "game's shipped sprite sheets of the Wisteria Spirit: they define her exact identity, proportions, "
+    "pixel technique, palette and size. Redraw the SAME adult woman, not chibi: grey-lavender hair in a "
+    "low bun with a side-swept lock and three tiny pale blossoms, soft left-facing profile, ivory robe "
+    "with wide flowing sleeves, muted pink-lavender layered long skirt, sage green sash, small white "
+    "shoes. Her near hand holds only a very short sage-green vine grip, exactly as in the references; "
+    "the other hand is empty. No staff, branch, sword or long vine. "
+    "Exactly %s full-body poses in a grid of %s columns by %s rows of equal cells, one "
+    "pose centred in each cell, all facing LEFT, the same character height, head size and shoe "
+    "baseline in every cell, the same scale as the references, generous empty margin around each "
+    "figure, nothing crossing a cell edge. Background: perfectly flat pure magenta #FF00FF in every "
+    "cell, with no gradient, shadow, ground, grid lines, borders, labels, numbers or text. Crisp "
+    "limited-colour pixel clusters with muted purple outlines and restrained 3-4 shade ramps, exactly "
+    "like the references; no blur, glow, antialiased painterly shading or smooth vector look. "
+    "Preserve identity more strictly than pose novelty. "
+)
+SEQUENCE = (
+    "This sheet is ONE continuous animation drawn frame by frame, like consecutive frames of hand-drawn "
+    "animation: each pose differs from the one before it by only a small, even step, so that played in "
+    "order at 12 frames per second the motion is smooth with no jump between neighbours. Keep the "
+    "head, face, hair ornaments, costume and body size identical from frame to frame; only the "
+    "described limbs, sleeves, hair and hem move. "
+)
+
+# name: (aspect ratio, prompt). The grid is given in the prompt and in normalize_wisteria_extra.py.
+SHEETS = {
+    # Frames that the fight was missing entirely: she used to freeze on one drawing.
+    "reaction": ("3:2", IDENTITY % ("SIX", "three", "two") + (
+        "Poses in reading order. "
+        "1: combat ready stance, knees slightly bent, weight low, grip hand held forward at waist "
+        "height, free hand at her hip, eyes on her opponent to the left. "
+        "2: the same ready stance a moment later while she breathes in: shoulders and chest a little "
+        "higher, sleeves and hem drifting slightly; only a subtle difference from pose 1. "
+        "3: struck from the left: upper body and head snapped back to the right, shoulders hunched, "
+        "eyes shut, sleeves and hair thrown forward to the left by the impact, front foot lifting. "
+        "4: stagger after the blow: bent forward at the waist, one step back, free hand raised in "
+        "front of her chest to guard, hair loose strands trailing, regaining balance. "
+        "5: deep crouch before a leap or on landing: knees bent low, body compressed, skirt pooling "
+        "and spreading on the ground, grip hand low beside her, head up and eyes forward. "
+        "6: winded after a big move: standing but slumped forward, shoulders dropped, grip hand "
+        "hanging low, free hand resting on her chest, head slightly bowed, catching her breath."
+    )),
+    # The whole whip strike and the whole leap as eight key poses each, in the hand of the
+    # reaction and walk sheets, to replace the six cast and four leap frames.
+    "whip": ("16:9", IDENTITY % ("EIGHT", "four", "two") + (
+        "Do not redesign her: copy her face, hair, flowers and costume from the input images "
+        "exactly, and keep her facing LEFT with her nose toward the left edge in every cell. "
+        "These are the eight key poses of her one-handed overhead whip strike toward the left, "
+        "drawn with energy: clear anticipation, a fully stretched extreme, and follow-through, "
+        "her wide sleeve and hair always trailing behind the arm. Her feet stay planted with only "
+        "a weight shift. Only the hand holding the short green grip moves; the other hand stays "
+        "at her hip. Poses in reading order. "
+        "1: combat ready stance, grip hand forward at waist height. "
+        "2: the grip hand drawn back to her shoulder, elbow pointing behind her, body twisting "
+        "away, weight on the back foot. "
+        "3: the peak of the windup: arm raised high above and slightly behind her head, wrist "
+        "cocked, back arched, sleeve fallen down the forearm. "
+        "4: the strike begins: arm whipping forward over her head, elbow leading, sleeve "
+        "streaming behind. "
+        "5: arm sweeping down and forward, pointing up and to the left at 45 degrees, body "
+        "starting to lean in. "
+        "6: full extension: arm straight out to the left at shoulder height, body leaning far "
+        "forward over the front foot, sleeve and hair trailing behind to the right. "
+        "7: follow-through: arm dropping below the shoulder, sleeve swinging forward past it. "
+        "8: settling back toward the ready stance, sleeve and hem still swinging."
+    )),
+    "leap": ("16:9", IDENTITY % ("EIGHT", "four", "two") + (
+        "Do not redesign her: copy her face, hair, flowers and costume from the input images "
+        "exactly, and keep her facing LEFT with her nose toward the left edge in every cell. "
+        "These are the eight key poses of one graceful, powerful leap, drawn with energy: a deep "
+        "anticipation, a fully stretched take-off, a floating apex and a soft landing, her long "
+        "skirt, sleeves and hair always lagging behind her body. Draw each pose centred in its "
+        "cell regardless of height. Poses in reading order. "
+        "1: combat ready stance. "
+        "2: anticipation: sinking into a deep crouch, skirt pooling, arms drawn back. "
+        "3: take-off: legs driving straight, body stretched long, toes leaving the ground, "
+        "sleeves and skirt pulled downward. "
+        "4: rising: knees tucking under the billowing skirt, sleeves streaming down. "
+        "5: the apex: floating, knees tucked, the grip hand raised overhead ready to strike, "
+        "skirt and sleeves spread wide and weightless. "
+        "6: descending: legs reaching down, skirt, sleeves and hair streaming upward. "
+        "7: landing: a deep soft crouch, one hand toward the ground, skirt and sleeves dropping "
+        "around her. "
+        "8: rising from the crouch."
+    )),
+    # A full walk cycle, twice as many drawings as the shipped four steps.
+    "walk": ("16:9", IDENTITY % ("EIGHT", "four", "two") + SEQUENCE + (
+        "The animation is one complete, looping walk cycle, walking to the LEFT with small graceful "
+        "steps, upright posture, grip hand held in front of her waist, free hand at her hip, long "
+        "skirt hem and sleeves swaying one beat behind the body. Frames in reading order. "
+        "1: contact, near foot forward with the heel touching down, far foot back on its toe. "
+        "2: weight coming down onto the near foot, body at its lowest, far foot lifting. "
+        "3: passing position, far foot swinging past under the body, body rising. "
+        "4: far foot reaching forward, body at its highest, near foot pushing off its toe. "
+        "5: contact, far foot forward with the heel touching down, near foot back on its toe. "
+        "6: weight coming down onto the far foot, body at its lowest, near foot lifting. "
+        "7: passing position, near foot swinging past under the body, body rising. "
+        "8: near foot reaching forward, body at its highest, about to return to frame 1."
+    )),
+}
+
+
+GIRL = ROOT / "assets/chapter1/pixel/girl"
+GIRL_REFERENCES = [ROOT / "assets/characters/source/girl_guard_v1_raw.png", ROOT / "assets/characters/source/girl_walk_v2_raw.png"]
+GIRL_IDENTITY = (
+    "Production animation sprite sheet for an existing 2D pixel-art action game. The two input images "
+    "are the game's shipped sprite strips of the heroine Xiaoyu: they define her exact identity, chibi "
+    "proportions (large head, small body, about three heads tall), pixel technique, palette and size. "
+    "Redraw the SAME little girl: short black bob hair with a fringe, white long-sleeved blouse under a "
+    "dark navy pinafore dress, dark tights, brown shoes, and her dark navy-blue paper umbrella with a "
+    "brown wooden handle and thin pale ribs, exactly as in the references. Keep the chibi proportions "
+    "in every pose, including crouched, airborne and lying poses. "
+    "Exactly EIGHT poses in a grid of four columns by two rows of equal cells, read left to right, "
+    "top row first; one pose centred in each cell, the same character size in every cell and the "
+    "same scale as the references, generous empty margin, nothing crossing a cell edge and no lines "
+    "or borders between cells. Background: perfectly flat pure magenta #FF00FF everywhere, with no "
+    "gradient, shadow, ground, labels, numbers or text. Crisp limited-colour pixel clusters with "
+    "dark outlines exactly like the references; no blur, glow, motion lines, speed streaks, slash "
+    "arcs, dust or effects of any kind. "
+    "These are the eight KEY POSES of one action, drawn by a skilled action-game animator: lively, "
+    "energetic and exaggerated, never stiff or upright. Give each pose a strong curved line of "
+    "action through the whole body; clear anticipation before the action (coiling the opposite "
+    "way), a fully stretched extreme at the peak, and follow-through after it. Twist the shoulders "
+    "against the hips, bend the knees and shift the weight from foot to foot, tilt and turn the "
+    "head with the motion. Her hair and skirt always lag behind the body and swing through after "
+    "it stops. Her face shows effort and spirit. She faces RIGHT, as in the references. Frame 1 "
+    "is ALWAYS her neutral standing pose, upright, with the closed umbrella lowered at her side. "
+)
+CLOSED = (
+    "IMPORTANT: her umbrella stays CLOSED, folded into a slim rod, in EVERY one of the eight "
+    "frames. It never opens; no open canopy appears anywhere on this sheet. "
+)
+# name: the eight key poses. One 4 x 2 sheet each.
+GIRL_SHEETS = {
+    "roll": CLOSED + (
+        "The action is a quick forward dodge roll along the ground to the right, hugging the closed "
+        "umbrella against her chest. "
+        "2: dropping into a low crouch, leaning far forward, chin tucked. 3: diving, hands and one "
+        "shoulder on the ground, hips high, legs kicking up behind. 4: a tight ball, upside down on "
+        "her upper back, knees to her chest, feet pointing up. 5: a tight ball on her back, feet "
+        "pointing right, head at the left. 6: a tight ball sitting on her hips, feet coming down, "
+        "head coming up. 7: feet planted in a deep squat, body curled forward, hair flung forward "
+        "over her face. 8: springing up out of the squat, half standing, leaning forward ready to "
+        "run."
+    ),
+    "jump": CLOSED + (
+        "The action is one whole jump, straight up and down. The umbrella is a slim closed rod "
+        "gripped in her right hand, pointing down beside her leg, in every frame; it is never "
+        "raised above her head. She is the same chibi girl, three heads tall, in every frame. "
+        "Draw each pose centred in its cell regardless of height. "
+        "2: anticipation: a deep crouch, arms swung back, body coiled like a spring. 3: push-off: "
+        "legs driving straight, arms thrown up, whole body stretched long, toes just leaving the "
+        "ground. 4: rising: body stretched, one knee starting to lift, hair and skirt pulled "
+        "downward. 5: the apex: knees tucked up tight, arms out, hair and skirt floating weightless. "
+        "6: falling: legs reaching down, arms up, hair and skirt streaming straight up. 7: landing: "
+        "a deep squashed squat absorbing the impact, one hand to the ground, hair and skirt "
+        "dropping. 8: rising out of the squat, half standing."
+    ),
+    "hurt": CLOSED + (
+        "The action is her being struck hard from the right, then knocked down; the closed umbrella "
+        "stays in her hand. "
+        "2: the blow lands: her whole body buckles around the hit, head thrown back to the left, "
+        "eyes squeezed shut, mouth open. 3: reeling: chest and head flung far back to the left, "
+        "arms thrown forward, one foot off the ground. 4: stumbling backward to the left, off "
+        "balance on one heel, arms wheeling. 5: catching herself in a low braced stance, one arm "
+        "up, wincing. 6: knocked off her feet: falling backward, feet in the air, body nearly "
+        "horizontal, face up. 7: landing on her back, legs kicked up, arms spread. 8: lying flat "
+        "on her back on the ground, head at the left, feet at the right, eyes closed, the closed "
+        "umbrella on the ground beside her."
+    ),
+    "slash_a": CLOSED + (
+        "The action is a fast, wide horizontal slash to the right with the closed umbrella, swung "
+        "like a sword in both hands. "
+        "2: anticipation: twisting away, umbrella drawn far back over her left shoulder, weight "
+        "sunk onto the back leg, looking at her target over her shoulder. 3: fully coiled, knees "
+        "bent deep, about to explode forward. 4: the swing: hips driving round, a long stride "
+        "forward, the umbrella sweeping level across in front of her, hair and skirt whipping "
+        "behind. 5: full extension: lunged low onto the front leg, arms straight, umbrella pointing "
+        "right at chest height, back leg stretched out behind. 6: follow-through: the umbrella "
+        "carried on round past her right side, body wrapped up in the turn, hair and skirt swinging "
+        "past her. 7: recoiling, drawing the umbrella back, weight shifting back. 8: settling into "
+        "a ready stance, knees still bent."
+    ),
+    "slash_b": CLOSED + (
+        "The action is a rising diagonal slash with the closed umbrella, from low at her left hip "
+        "up to high above her right shoulder. "
+        "2: anticipation: dropping low, knees deeply bent, umbrella tip down near the ground behind "
+        "her left hip, body twisted away. 3: fully coiled at the lowest point. 4: the upward "
+        "swing: driving up from her legs, the umbrella sweeping forward and up past waist height. "
+        "5: full extension: up on her toes, almost leaving the ground, arms straight, umbrella "
+        "pointing up and to the right, body stretched in a long arc. 6: follow-through: the "
+        "umbrella carried on overhead, back arched, one foot lifted, hair and skirt flying up. 7: "
+        "coming back down onto her heels, umbrella lowering in front. 8: settling into a ready "
+        "stance, knees still bent."
+    ),
+    "slash_c": CLOSED + (
+        "The action is a heavy overhead chop with the closed umbrella gripped in both hands, the "
+        "finishing blow of a combo. "
+        "2: anticipation: sinking down, umbrella lowered in front, gathering herself. 3: leaping "
+        "up, the umbrella swung straight up overhead, body arched far back like a drawn bow, feet "
+        "off the ground. 4: the highest point, umbrella tipped back behind her head, knees tucked. "
+        "5: the chop: the umbrella whipping down in front of her, body folding forward, legs "
+        "driving down. 6: impact: landed in a wide deep stance, the umbrella tip hitting the "
+        "ground in front of her at the right, hair and skirt flung forward. 7: impact held, low "
+        "over the umbrella, hair settling. 8: straightening up, lifting the umbrella."
+    ),
+    "plunge": CLOSED + (
+        "The action is a downward plunging strike from the air with the closed umbrella. The third "
+        "input image shows the same girl holding her closed umbrella as a slim rod: match that "
+        "drawing exactly; on impact the closed umbrella stabs into the ground like a spear and "
+        "stays closed. Frame 1 is the neutral standing pose. Draw each pose centred in its cell. "
+        "2: in mid-air, knees tucked, swinging the umbrella round in front of her. 3: in mid-air, "
+        "the umbrella turned to point straight down below her, both hands on the handle above it, "
+        "knees tucked up tight. 4: plunging straight down, body stretched out above the vertical "
+        "umbrella, tip leading, hair and skirt streaming straight up. 5: plunging, the same pose "
+        "with her legs kicked back and hair fluttering. 6: impact: the umbrella tip driven into "
+        "the ground, her body crashing down into a deep crouch on top of it. 7: crouched behind "
+        "the planted umbrella, hair and skirt dropping. 8: pulling the umbrella free, rising."
+    ),
+    "charge": CLOSED + (
+        "The action is a charged heavy thrust to the right with the closed umbrella held in both "
+        "hands like a spear. "
+        "2: stepping into a low wide stance, umbrella brought to her right hip, tip pointing "
+        "right. 3: coiled: weight far back on the rear leg, umbrella pulled as far back as she "
+        "can, body twisted, eyes fixed on her target. 4: coiled even tighter, trembling, hair and "
+        "skirt lifting. 5: the lunge: exploding off the back foot, umbrella driving forward, body "
+        "low. 6: full extension: a long low lunge, front knee bent deep, back leg straight, arms "
+        "and umbrella one straight line pointing right, hair and skirt streaming back. 7: held at "
+        "full extension, hair and skirt catching up and swinging forward. 8: drawing back, "
+        "bringing her feet together."
+    ),
+    # The moves between the moves: standing is never still, and turning round is drawn
+    # instead of an instant mirror. (Two attempts at a walk cycle came back off-model; the
+    # shipped walk frames stay.)
+    "idle": CLOSED + (
+        "The action is her standing idle, alive and relaxed, never frozen: a slow looping breath. "
+        "Her feet do not move and the closed umbrella rests at her side. The changes are small "
+        "but clear in the silhouette. "
+        "2: starting to breathe in, shoulders and chest lifting slightly, head tilting up a touch. "
+        "3: full breath, standing tallest, hair and skirt hem lifted a little. 4: breathing out, "
+        "shoulders dropping, weight settling onto her left leg, hip out. 5: lowest point, knees "
+        "soft, head tilted slightly down, eyes closed in a blink. 6: eyes open, glancing to the "
+        "right, hair swaying. 7: shifting her weight back to both feet, skirt hem swaying the "
+        "other way. 8: almost back in the neutral pose, flowing into frame 1."
+    ),
+    "run": CLOSED + (
+        "The action is a fast, joyful, exaggerated run to the right, like a spirited anime "
+        "heroine sprinting. The third input image shows the same girl holding her closed "
+        "umbrella as a slim rod: match that drawing exactly. She grips the closed umbrella by "
+        "the middle of its shaft in her right fist like a relay baton, level with the ground, "
+        "and it pumps forward and back with that arm. Frames 2 to 7 are one complete looping run "
+        "cycle of six drawings: body pitched far forward, huge strides with the legs stretched "
+        "wide apart, knees driving high, both feet off the ground in the stretched frames, arms "
+        "pumping hard and bent at the elbow opposite to the legs, hair and skirt streaming "
+        "straight back. "
+        "2: right leg reaching far forward, left leg stretched far behind, airborne, left arm "
+        "forward. 3: right foot landing under her, body compressing low, left knee folding up "
+        "behind. 4: pushing off the right foot, left knee driving high in front, right arm "
+        "forward. 5: left leg reaching far forward, right leg stretched far behind, airborne. "
+        "6: left foot landing under her, body compressing low, right knee folding up behind. 7: "
+        "pushing off the left foot, right knee driving high in front, flowing into frame 2. "
+        "8: a skidding stop: both heels dug in ahead of her, body leaning far back, arms flung "
+        "out for balance, hair and skirt thrown forward."
+    ),
+    "walk": CLOSED + (
+        "The action is a brisk, bouncy walk to the right. The third input image shows the same "
+        "girl holding her closed umbrella as a slim rod: match that drawing exactly. She carries "
+        "the closed umbrella by its handle in her right fist, pointing down and back beside her "
+        "leg, swinging with that arm. Frames 2 to 7 are one complete looping walk cycle of six "
+        "drawings with clear strides and arms swinging opposite to the legs. "
+        "2: contact, right foot forward with the heel down, left foot back on its toe, left arm "
+        "forward. 3: weight down on the right foot, body at its lowest, left foot lifting behind. "
+        "4: passing, left knee swinging forward, body at its highest, hair bouncing up. 5: "
+        "contact, left foot forward with the heel down, right foot back on its toe, right arm "
+        "forward. 6: weight down on the left foot, body at its lowest, right foot lifting "
+        "behind. 7: passing, right knee swinging forward, body at its highest, flowing into "
+        "frame 2. 8: stepping off from a standstill: leaning forward, first foot lifting."
+    ),
+    "turn": CLOSED + (
+        "The action is her whipping round on the spot to face the other way, from facing RIGHT to "
+        "facing LEFT, then pushing off. Her feet pivot on the same spot. "
+        "2: the turn begins: her head snaps toward the viewer first, shoulders starting to follow, "
+        "hair still trailing to the left. 3: her body is half turned toward the viewer, three-"
+        "quarter view, weight dropping onto bent knees, hair swinging round. 4: facing the viewer "
+        "squarely, knees bent, arms out a little, hair and skirt flaring out sideways with the "
+        "spin. 5: three-quarter view turned toward the LEFT, hair and skirt still swinging behind "
+        "to the right. 6: facing LEFT, leaning into the new direction, hair and skirt overshooting "
+        "past her. 7: facing LEFT, settled, hair and skirt swinging back. 8: facing LEFT, pushing "
+        "off into a walk, body leaning forward to the left, back foot driving."
+    ),
+    "spin": (
+        "The action is a spinning umbrella attack on the spot: she snaps her umbrella OPEN and "
+        "whirls round once, sweeping the open canopy around her at arm length, then closes it. "
+        "Her feet pivot on the same spot, her skirt and hair flare outward with the spin. "
+        "2: wind-up: knees bent, the closed umbrella drawn far back behind her, body twisted "
+        "away. 3: she thrusts the umbrella out to the right and it snaps open, canopy facing "
+        "right, seen edge-on. 4: a quarter turn: her body faces the viewer and the open canopy in "
+        "front of her is a full round disc showing all its ribs. 5: another quarter turn: she "
+        "faces LEFT with the open canopy held out to the LEFT, edge-on. 6: another quarter turn: "
+        "her back is to the viewer, the canopy behind her with only its rim showing around her. "
+        "7: facing RIGHT again, the open canopy thrust out to the right, leaning into it. 8: the "
+        "canopy folding shut as she pulls the umbrella back to her side."
+    ),
+    "glide": (
+        "The action is her opening the umbrella in mid-air and gliding slowly down beneath it. "
+        "Frame 1 is the neutral standing pose with the umbrella closed; in every other frame she "
+        "is in mid-air. Draw each pose centred in its cell. "
+        "2: in mid-air, falling, swinging the closed umbrella up overhead. 3: the canopy bursting "
+        "open above her head, her body jolting as it catches the air, legs swinging forward. 4: "
+        "hanging from the handle with both hands beneath the fully open canopy, legs swung "
+        "forward. 5: legs dangling straight down, canopy tilted slightly forward. 6: legs swung "
+        "back, skirt lifting, canopy tilted slightly back. 7: legs dangling straight down, hair "
+        "lifting. 8: legs swinging forward again, flowing back into frame 4. In frames 3 to 8 the "
+        "umbrella is OPEN above her head like a parachute, canopy up."
+    ),
+}
+
+
+EFFECTS = (
+    "Sprite sheet of combat visual effects for a 2D pixel-art action game with an East Asian "
+    "ink-and-moonlight look. The input image is one of the game's character sheets: match its "
+    "pixel-art technique, the size of its pixels and its restrained palette. Draw NO character, "
+    "only the effects. Exactly EIGHT effects in a grid of four columns by two rows of equal "
+    "cells, one centred in each cell with empty margin, nothing crossing a cell edge, no lines "
+    "between cells, no labels or text. Background: pure flat BLACK #000000 everywhere. The "
+    "effects are light: white cores shading out through pale icy blue to deep blue, drawn in "
+    "crisp pixel clusters with a few hard-edged shade steps, like brush strokes of moonlight; "
+    "no soft airbrushed glow, no gradients, no lens flare, no photographic smoke. All sweeps are "
+    "drawn for an attack toward the RIGHT. "
+    "1: a wide level sword-slash crescent, thick in the middle and tapering to points, opening "
+    "to the left. 2: a rising diagonal slash crescent, sweeping from lower left to upper right. "
+    "3: a tall overhead chop crescent, curving from the top down to the lower right. 4: a long "
+    "straight thrust streak to the right: a lance of light with a bright point and thin trailing "
+    "lines. 5: a spinning ring seen at a low angle: a flattened ellipse of swirling strokes "
+    "with a gap, like a ribbon whirled around a body. 6: an impact burst: a small bright star "
+    "with eight sharp rays and a few flying shards. 7: a ground shockwave seen from the side: a "
+    "low wide arc spreading left and right along a flat ground line with small debris. 8: a "
+    "puff of kicked-up dust: three or four small rounded pale clouds."
+)
+
+
+def api_key() -> str:
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    env_file = ROOT / ".env"
+    if not key and env_file.exists():
+        for row in env_file.read_text(encoding="utf-8").splitlines():
+            name, _, value = row.partition("=")
+            if name.strip() == "GEMINI_API_KEY":
+                key = value.strip().strip("\"'")
+    if not key:
+        sys.exit("No GEMINI_API_KEY in the environment or in .env")
+    return key
+
+
+def save(folder: Path, stem: str, image: bytes) -> Path:
+    # Gemini usually answers with a JPEG; name the file for what it is.
+    folder.mkdir(parents=True, exist_ok=True)
+    for stale in folder.glob(stem + ".*g"):
+        stale.unlink()
+    target = folder / (stem + (".png" if image[1:4] == b"PNG" else ".jpg"))
+    target.write_bytes(image)
+    print("  saved", target.relative_to(ROOT), "%.1f MB" % (len(image) / 1e6))
+    return target
+
+
+def generate_effects(key: str) -> None:
+    style = sorted((GIRL / "slash_a").glob("source.*g"))[:1]
+    save(ROOT / "assets/effects/moves", "source", generate(EFFECTS, "16:9", key, style))
+
+
+def generate_girl(name: str, key: str) -> None:
+    # Some sheets are also shown a finished one, where the closed umbrella is drawn the way it should be.
+    extra = sorted((GIRL / "slash_a").glob("source.*g"))[:1] if name in ("run", "walk", "plunge") else []
+    save(GIRL / name, "source", generate(GIRL_IDENTITY + GIRL_SHEETS[name], "16:9", key, GIRL_REFERENCES + extra))
+
+
+def generate(prompt: str, aspect: str, key: str, girl=False) -> bytes:
+    # The reaction sheet, once it exists, keeps later sheets in the same hand.
+    references = REFERENCES + sorted((WISTERIA / "reaction").glob("source.*g"))[:1]
+    if len(references) > len(REFERENCES) and not girl:
+        prompt += " The third input image is a newer sheet of the same character: match its drawing style, proportions and scale exactly."
+    if girl:
+        references = girl
+    parts = [{"inlineData": {"mimeType": "image/jpeg" if path.suffix == ".jpg" else "image/png", "data": base64.b64encode(path.read_bytes()).decode()}} for path in references]
+    parts.append({"text": prompt})
+    payload = {
+        "contents": [{"role": "user", "parts": parts}],
+        "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": aspect, "imageSize": "2K"}},
+    }
+    request = urllib.request.Request(
+        ENDPOINT % MODEL,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-goog-api-key": key},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=600) as response:
+            body = json.load(response)
+    except urllib.error.HTTPError as error:
+        sys.exit("Gemini API error %s: %s" % (error.code, error.read().decode("utf-8", "replace")[:2000]))
+    except urllib.error.URLError:
+        # A dropped connection; one more try.
+        with urllib.request.urlopen(request, timeout=600) as response:
+            body = json.load(response)
+    for candidate in body.get("candidates", []):
+        for part in candidate.get("content", {}).get("parts", []):
+            inline = part.get("inlineData") or part.get("inline_data")
+            if inline and inline.get("data"):
+                return base64.b64decode(inline["data"])
+    sys.exit("No image in the response: " + json.dumps(body)[:2000])
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--wisteria", action="store_true", help="for names both characters have (walk), the Wisteria Spirit's sheet")
+    parser.add_argument("sheets", nargs="*", help="sheets to generate (default: all): " + ", ".join(list(SHEETS) + list(GIRL_SHEETS)))
+    args = parser.parse_args()
+    wisteria = args.wisteria
+    unknown = [name for name in args.sheets if name not in SHEETS and name not in GIRL_SHEETS and name != "effects"]
+    if unknown:
+        parser.error("unknown sheet: " + ", ".join(unknown))
+    key = api_key()
+    for name in args.sheets or list(SHEETS) + list(GIRL_SHEETS):
+        print("Generating", name, "...", flush=True)
+        if name == "effects":
+            generate_effects(key)
+            continue
+        if name in GIRL_SHEETS and not (name in SHEETS and wisteria):
+            generate_girl(name, key)
+            continue
+        girl = False
+        aspect, prompt = SHEETS[name]
+        image = generate(prompt, aspect, key, girl)
+        # Gemini usually answers with a JPEG; name the file for what it is.
+        target = (GIRL if girl else WISTERIA) / name / ("source.png" if image[1:4] == b"PNG" else "source.jpg")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(image)
+        print("  saved", target.relative_to(ROOT), "%.1f MB" % (len(image) / 1e6))
+
+
+if __name__ == "__main__":
+    main()

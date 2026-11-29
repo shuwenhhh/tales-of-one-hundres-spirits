@@ -5,6 +5,9 @@ extends RefCounted
 const TEXT := {
 	# Main menu
 	"Begin Story": "开始故事",
+	"Spin": "旋伞",
+	"Perfect!": "完美防御！",
+	"Roll": "翻滚",
 	"Continue Journey": "继续旅程",
 	"Memories": "记忆",
 	"Settings": "设置",

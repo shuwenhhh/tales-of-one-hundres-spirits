@@ -131,6 +131,26 @@ const WISTERIA := [Color("e6d2f7"), Color("b08ad8"), Color("fff0c5"), Color("8c6
 const WISTERIA_PUFF := [Color("f3e8fc"), Color("a784cf")]
 const BOSS_WHITE_TIME := 0.3
 const POPUP_TIME := 0.7
+# Extra drawn poses: ready A, ready B, struck, stagger, crouch, winded.
+const REACTION_HAND_OFFSETS := [Vector2(32, -78), Vector2(37, -81), Vector2(14, -90), Vector2(4, -73), Vector2(32, -51), Vector2(0, -62)]
+const READY_FRAME_RATE := 1.5
+const HURT_RECOIL_TIME := 0.26
+const HURT_STAGGER_TIME := 0.8
+const LANDING_CROUCH_TIME := 0.16
+var boss_reaction_frames: Array[Texture2D] = []
+var boss_reaction_flash_frames: Array[Texture2D] = []
+# A full eight-drawing walk cycle, shown in place of the four gameplay walk frames.
+const STRIDE_FRAME_DISTANCE := 8.0
+const STRIDE_HAND_OFFSET := Vector2(24, -76)
+var boss_stride_frames: Array[Texture2D] = []
+var boss_stride_flash_frames: Array[Texture2D] = []
+# Her whip strike and her leap redrawn as eight key poses each, shown in place of the six
+# cast and four leap frames. The palm in each whip pose, for the vine's root:
+const WHIP_HAND_OFFSETS := [Vector2(36, -80), Vector2(-25, -114), Vector2(-12, -134), Vector2(-23, -136), Vector2(58, -130), Vector2(84, -96), Vector2(50, -68), Vector2(35, -55)]
+const LEAP_NEW_HAND_OFFSETS := [Vector2(33, -78), Vector2(23, -48), Vector2(33, -78), Vector2(30, -70), Vector2(27, -122), Vector2(30, -70), Vector2(30, -60), Vector2(33, -78)]
+var boss_whip_frames: Array[Texture2D] = []
+var boss_leap_new_frames: Array[Texture2D] = []
+var landing_time := 0.0
 const BOSS_TRAIL_STATES := ["leap_rise", "leap_dive", "backhop", "vault", "opening_retreat"]
 var battle_bgm = preload("res://scripts/bgm.gd").new()
 var hit_fx = preload("res://scripts/hit_spark.gd").new()
@@ -138,13 +158,99 @@ var bloom = BLOOM.new()
 var cotton = preload("res://scripts/cotton_burst.gd").new()
 var juice = preload("res://scripts/impact_juice.gd").new()
 var fx_layer = FX_LAYER.new()
-var boss_flash_layer = preload("res://scripts/flash_layer.gd").new()
+# She is painted on her own layer, where her skirt, sleeves and hair trail and sway.
+var boss_layer = preload("res://scripts/cloth_layer.gd").new()
+var boss_drawing: Array = []
+# Xiaoyu's drawn moves: 128 x 96 frames, foot anchor (64, 88), facing right.
+# Shift on the ground is a dodge roll; L whirls the open umbrella around her.
+# Eight drawn key poses each: roll, spin, jump, hurt, slash_a/b/c, plunge, charge, glide.
+# Frame 0 of every move is her neutral stance; the game holds the strong poses longer than the passing ones.
+const MOVE_FRAME_SIZE := Vector2(128, 128)
+const MOVE_FOOT := Vector2(64, 120)
+const MOVE_NAMES := ["roll", "spin", "jump", "hurt", "slash_a", "slash_b", "slash_c", "plunge", "charge", "glide", "idle", "turn", "run", "walk"]
+const COMBO_SLASHES := ["slash_a", "slash_b", "slash_c"]
+const ATTACK_TIME := 0.31
+const COMBO_WINDOW := 0.45
+const HURT_TIME := 0.45
+const DEFEAT_FALL_TIME := 0.6
+const LAND_TIME := 0.22
+const GLIDE_FALL_SPEED := 70.0
+const PLUNGE_SPEED := 520.0
+const PLUNGE_REACH := 56.0
+const PLUNGE_LAND_TIME := 0.22
+const CHARGE_READY := 0.4
+const HEAVY_TIME := 0.32
+const HEAVY_REACH := 120.0
+var moves: Dictionary = {}
+var combo_step := 0
+var combo_timer := 0.0
+var hurt_time := 0.0
+var defeat_time := 0.0
+var land_time := 0.0
+var airborne := false
+var gliding := false
+var glide_time := 0.0
+var plunging := false
+var plunge_time := 0.0
+var plunge_hit := false
+var plunge_land := 0.0
+var charge_hold := 0.0
+var heavy_time := 0.0
+var heavy_hit := false
+# Feel: a short hop when jump is let go early, presses remembered for a moment,
+# and drawings of their own for standing and turning.
+const JUMP_SPEED := 355.0
+const JUMP_CUT := 0.4
+const INPUT_BUFFER := 0.12
+const TURN_TIME := 0.22
+const IDLE_FRAME_RATE := 3.2
+# A finished slash lingers on its last drawing before she straightens up.
+const SETTLE_TIME := 0.16
+# Walking on for a moment breaks into a run.
+const RUN_AFTER := 0.35
+const RUN_PACE := 1.5
+const RUN_FRAME_DISTANCE := 13.5
+const WALK_FRAME_DISTANCE := 7.0
+const MoveEffects := preload("res://scripts/move_effects.gd")
+const SKID_TIME := 0.18
+const SKID_SPEED := 110.0
+var slash_settle := 0.0
+var settled_slash := "slash_a"
+var was_attacking := false
+var walk_streak := 0.0
+var running := false
+var run_distance := 0.0
+var walk_distance := 0.0
+var skid_time := 0.0
+const PERFECT_GUARD := 0.2
+const FINISHER_REACH := 100.0
+const FINISHER_STEP_SPEED := 160.0
+var jump_key_down := false
+var jump_cut_ready := false
+var jump_buffer := 0.0
+var attack_buffer := 0.0
+var turn_time := 0.0
+var shown_facing := 1
+var was_walking := false
+var idle_clock := 0.0
+var move_mirror := false
+const ROLL_TIME := 0.34
+const ROLL_SPEED := 300.0
+const SPIN_TIME := 0.56
+const SPIN_COOLDOWN := 1.4
+const SPIN_REACH := 78.0
+const SPIN_HIT_FROM := 0.12
+const SPIN_HIT_UNTIL := 0.44
+# Xiaoyu's move frames are kept by name in `moves`.
+var rolling := false
+var spin_time := 0.0
+var spin_cooldown := 0.0
+var spin_hit := false
 # Squash, afterimages and dust for Xiaoyu; squash, lean, turns and trails for the spirit.
 var motion = preload("res://scripts/actor_motion.gd").new()
 var boss_motion = preload("res://scripts/sprite_motion.gd").new()
 var shown_boss_state := "rest"
 var shown_cast_released := false
-var boss_silhouette: Array = []
 var boss_white := 0.0
 # Floating damage numbers: {"at": Vector2, "text": String, "age": float, "color": Color}
 var popups: Array[Dictionary] = []
@@ -226,8 +332,8 @@ func _ready() -> void:
 	walk.setup_audio(self)
 	combat_sounds.setup(self)
 	battle_bgm.setup(self, "res://assets/audio/music/peach_battle.mp3", -8.0)
-	boss_flash_layer.painter = draw_boss_silhouette
-	add_child(boss_flash_layer)
+	boss_layer.painter = draw_boss
+	add_child(boss_layer)
 	fx_layer.painter = draw_fx
 	add_child(fx_layer)
 	dialogue_box.mount(self)
@@ -261,6 +367,22 @@ func _ready() -> void:
 		var leap_texture: Texture2D = load("res://assets/chapter2/wisteria/single_hand/leap-%02d.png" % frame)
 		boss_leap_frames.append(leap_texture)
 		boss_leap_flash_frames.append(make_flash_texture(leap_texture.get_image(), BOSS_FLASH_BLEND))
+	for frame in 6:
+		var reaction_texture: Texture2D = load("res://assets/chapter2/wisteria/reaction/reaction-%02d.png" % frame)
+		boss_reaction_frames.append(reaction_texture)
+		boss_reaction_flash_frames.append(make_flash_texture(reaction_texture.get_image(), BOSS_FLASH_BLEND))
+	for move: String in MOVE_NAMES:
+		var frames: Array[Texture2D] = []
+		for frame in 8:
+			frames.append(load("res://assets/chapter1/pixel/girl/%s/%s_%02d.png" % [move, move, frame]))
+		moves[move] = frames
+	for frame in 8:
+		boss_whip_frames.append(load("res://assets/chapter2/wisteria/whip/whip-%02d.png" % frame))
+		boss_leap_new_frames.append(load("res://assets/chapter2/wisteria/leap/leap-%02d.png" % frame))
+	for frame in 8:
+		var stride_texture: Texture2D = load("res://assets/chapter2/wisteria/walk/walk-%02d.png" % frame)
+		boss_stride_frames.append(stride_texture)
+		boss_stride_flash_frames.append(make_flash_texture(stride_texture.get_image(), BOSS_FLASH_BLEND))
 	umbrella = load("res://assets/chapter1/pixel/girl/umbrella.png")
 	for tint in 3:
 		hazard_blossoms.append(make_hazard_blossom(tint))
@@ -311,6 +433,8 @@ func make_hazard_blossom(tint: int) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.physical_keycode == KEY_SPACE and not event.echo:
+		jump_key_down = event.pressed
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var key: int = event.physical_keycode
@@ -352,6 +476,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == KEY_N and phase == "peace":
 		enter_next_chapter()
 		return
+	if spin_time > 0.0:
+		return
+	if key == KEY_L and spin_cooldown <= 0.0 and y >= FLOOR - 0.1 and dash_time <= 0.0 and not silk_guard.active() and phase in ["battle", "explore", "peace"]:
+		silk_guard.interrupt_close()
+		spin_time = SPIN_TIME
+		spin_cooldown = SPIN_COOLDOWN
+		spin_hit = false
+		attack_time = 0.0
+		walk.stop_audio()
+		combat_sounds.play("umbrella_open")
+		motion.kick(Vector2(0.9, 1.1))
+		return
 	if silk_guard.handle_input(event, facing):
 		if silk_guard.active():
 			attack_time = 0
@@ -366,19 +502,60 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == KEY_E and absf(x - boss_x) < 115.0 and phase == "peace":
 		start_lines(["Wisteria Spirit: Do the blossoms look lovely today?", "Xiaoyu: Very lovely.", "Wisteria Spirit: Good. Next time you come, I'll look up."], "peace")
 		return
-	if key == KEY_SPACE and y >= FLOOR - 0.1:
-		vy = -355.0
+	if key == KEY_SPACE:
+		if y >= FLOOR - 0.1:
+			start_jump()
+		else:
+			# Pressed just before landing: jump again the moment she touches down.
+			jump_buffer = INPUT_BUFFER
 	if key == KEY_SHIFT and dash_cooldown <= 0.0:
-		dash_time = 0.18
+		# On the ground she rolls: a little slower and longer than the air dash, untouchable throughout.
+		rolling = y >= FLOOR - 0.1
+		if hit_this_swing:
+			# A slash that has landed can be cut short by a roll.
+			attack_time = 0.0
+		dash_time = ROLL_TIME if rolling else 0.18
 		dash_cooldown = 0.9
-		invincible = maxf(invincible, 0.25)
-	if key == KEY_J and attack_cooldown <= 0.0 and phase in ["battle", "explore", "peace"]:
+		invincible = maxf(invincible, ROLL_TIME if rolling else 0.25)
+	if key == KEY_J and y < FLOOR - 24.0 and not plunging and phase in ["battle", "explore", "peace"]:
+		# In the air the umbrella turns point-down and she drops on it.
 		silk_guard.interrupt_close()
-		attack_time = 0.31
-		attack_cooldown = 0.43
-		attack_up = Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
-		hit_this_swing = false
-		swing_played = false
+		plunging = true
+		plunge_time = 0.0
+		plunge_hit = false
+		gliding = false
+		attack_time = 0.0
+		dash_time = 0.0
+		vy = PLUNGE_SPEED
+		combat_sounds.play("umbrella_swing")
+		return
+	if key == KEY_J and heavy_time <= 0.0 and not plunging and phase in ["battle", "explore", "peace"]:
+		if attack_cooldown <= 0.0:
+			start_attack()
+		else:
+			# Pressed a touch early: swing as soon as the last slash allows.
+			attack_buffer = INPUT_BUFFER
+
+func start_jump() -> void:
+	vy = -JUMP_SPEED
+	jump_cut_ready = true
+	jump_buffer = 0.0
+	if hit_this_swing:
+		attack_time = 0.0
+	motion.kick(Vector2(0.86, 1.18))
+
+func start_attack() -> void:
+	silk_guard.interrupt_close()
+	# Presses in quick succession walk through a three-slash combo: a level slash, a rising
+	# slash that reaches higher, and a finishing chop that steps in and reaches further.
+	combo_step = (combo_step + 1) % COMBO_SLASHES.size() if combo_timer > 0.0 else 0
+	combo_timer = ATTACK_TIME + COMBO_WINDOW
+	attack_time = 0.31
+	attack_cooldown = 0.43
+	attack_buffer = 0.0
+	attack_up = Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
+	hit_this_swing = false
+	swing_played = false
 
 func meet_wisteria() -> void:
 	if phase != "explore":
@@ -451,9 +628,8 @@ func _process(delta: float) -> void:
 	battle_bgm.update(phase == "battle", delta, paused or inventory.opened)
 	var frozen: bool = paused or inventory.opened
 	fx_layer.visible = not frozen
-	if frozen:
-		boss_flash_layer.visible = false
-	else:
+	boss_layer.visible = not inventory.opened
+	if not frozen:
 		hit_fx.advance(delta)
 		bloom.advance(delta)
 		cotton.advance(delta)
@@ -463,11 +639,13 @@ func _process(delta: float) -> void:
 			popups[i].age += delta
 			if popups[i].age >= POPUP_TIME:
 				popups.remove_at(i)
-		var moved: String = motion.advance(delta, Vector2(roundf(x), roundf(y)), facing, y < FLOOR - 0.1, dash_time > 0.0)
+		var moved: String = motion.advance(delta, Vector2(roundf(x), roundf(y)), facing, y < FLOOR - 0.1, dash_time > 0.0 and not rolling)
 		if moved != "":
 			cotton.dust(Vector2(x, FLOOR), -facing if moved == "dash" else 0.0)
 		animate_boss(delta)
 	juice.apply(self, reduce_shake)
+	if phase == "failed" and not frozen:
+		defeat_time += delta
 	feedback_clock += delta
 	shake_time = maxf(0.0, shake_time - delta)
 	var strength := pow(shake_time / HIT_SHAKE_DURATION, 2.0) if not reduce_shake else 0.0
@@ -531,15 +709,109 @@ func _physics_process(delta: float) -> void:
 			if silk_guard.active():
 				direction = 0
 				facing = silk_guard.facing
+			elif spin_time > 0.0 or heavy_time > 0.0 or plunge_land > 0.0:
+				direction = 0
+			elif rolling and dash_time > 0.0:
+				# A roll is committed to the way she was facing.
+				direction = facing
 			elif direction != 0:
 				silk_guard.interrupt_close()
 			if direction != 0:
 				facing = direction
-			x = clampf(x + direction * (410.0 if dash_time > 0 else WALK_SPEED) * delta, 32.0, 925.0)
+			var dash_speed := ROLL_SPEED if rolling else 410.0
+			var walk_speed := WALK_SPEED * (0.4 if charge_hold > 0.08 else (RUN_PACE if running else 1.0))
+			x = clampf(x + direction * (dash_speed if dash_time > 0 else walk_speed) * delta, 32.0, 925.0)
+			if heavy_time > HEAVY_TIME - 0.12:
+				# The heavy thrust carries her forward.
+				x = clampf(x + facing * 150.0 * delta, 32.0, 925.0)
+			if attack_time > ATTACK_TIME - 0.1 and combo_step == 2 and not attack_up:
+				# The finishing chop steps in.
+				x = clampf(x + facing * FINISHER_STEP_SPEED * delta, 32.0, 925.0)
+		# Letting go of jump on the way up cuts the rise short: a tap is a hop.
+		if jump_cut_ready and vy < 0.0 and not jump_key_down:
+			vy *= JUMP_CUT
+			jump_cut_ready = false
+		if vy >= 0.0:
+			jump_cut_ready = false
 		vy = minf(vy + PLAYER_GRAVITY * delta, PLAYER_FALL_SPEED)
+		# Holding jump while falling opens the umbrella and slows the fall.
+		gliding = y < FLOOR - 6.0 and vy > 40.0 and not plunging and knockback_time <= 0.0 and Input.is_physical_key_pressed(KEY_SPACE)
+		if gliding:
+			vy = minf(vy, GLIDE_FALL_SPEED)
+			glide_time += delta
+		else:
+			glide_time = 0.0
+		if plunging:
+			vy = PLUNGE_SPEED
+			plunge_time += delta
 		y = minf(FLOOR, y + vy * delta)
 		if y >= FLOOR:
 			vy = 0.0
+		if airborne and y >= FLOOR:
+			if plunging:
+				plunging = false
+				plunge_land = PLUNGE_LAND_TIME
+				cotton.dust(Vector2(x - 8.0, FLOOR), -1.0)
+				cotton.dust(Vector2(x + 8.0, FLOOR), 1.0)
+				motion.kick(Vector2(1.2, 0.82))
+				combat_sounds.play("umbrella_block")
+			else:
+				land_time = LAND_TIME
+				motion.kick(Vector2(1.16, 0.84))
+		airborne = y < FLOOR - 0.1
+		jump_buffer = maxf(0.0, jump_buffer - delta)
+		attack_buffer = maxf(0.0, attack_buffer - delta)
+		var free_to_act: bool = phase in ["battle", "explore", "peace"] and knockback_time <= 0.0 and spin_time <= 0.0 and heavy_time <= 0.0 and not silk_guard.active()
+		if jump_buffer > 0.0 and not airborne and free_to_act:
+			start_jump()
+		if attack_buffer > 0.0 and attack_cooldown <= 0.0 and not plunging and free_to_act:
+			start_attack()
+		# Turning round and stopping short are moves of their own, not instant cuts.
+		var plain: bool = not airborne and attack_time <= 0.0 and dash_time <= 0.0 and free_to_act and plunge_land <= 0.0 and charge_hold <= 0.0
+		if facing != shown_facing:
+			shown_facing = facing
+			if plain:
+				turn_time = TURN_TIME
+		var walking_now: bool = plain and absf(x - previous_x) > 0.5
+		# Walk on for a moment and she breaks into a run; stopping from a run is a skid.
+		walk_streak = walk_streak + delta if walking_now and turn_time <= 0.0 else 0.0
+		var was_running := running
+		running = walk_streak >= RUN_AFTER
+		if running:
+			run_distance += absf(x - previous_x)
+		elif walking_now:
+			walk_distance += absf(x - previous_x)
+		elif was_running and plain:
+			skid_time = SKID_TIME
+			cotton.dust(Vector2(x + facing * 10.0, FLOOR), float(facing))
+		if skid_time > 0.0 and plain and not walking_now:
+			x = clampf(x + facing * SKID_SPEED * skid_time / SKID_TIME * delta, 32.0, 925.0)
+			skid_time = maxf(0.0, skid_time - delta)
+		else:
+			skid_time = 0.0
+		var attacking := attack_time > 0.0
+		if was_attacking and not attacking and not airborne:
+			slash_settle = SETTLE_TIME
+			settled_slash = "slash_b" if attack_up else COMBO_SLASHES[combo_step]
+		was_attacking = attacking
+		slash_settle = maxf(0.0, slash_settle - delta) if plain and not walking_now else 0.0
+		was_walking = walking_now
+		if walking_now:
+			idle_clock = 0.0
+		else:
+			idle_clock += delta
+		turn_time = maxf(0.0, turn_time - delta)
+		# Keep holding J after a swing to coil up; letting go releases a heavy thrust.
+		var holding_strike: bool = Input.is_physical_key_pressed(KEY_J) and not airborne and attack_time <= 0.0 and heavy_time <= 0.0 and spin_time <= 0.0 and dash_time <= 0.0 and plunge_land <= 0.0 and not silk_guard.active() and phase in ["battle", "explore", "peace"]
+		if holding_strike:
+			charge_hold += delta
+		else:
+			if charge_hold >= CHARGE_READY and not airborne and not Input.is_physical_key_pressed(KEY_J) and knockback_time <= 0.0:
+				heavy_time = HEAVY_TIME
+				heavy_hit = false
+				combat_sounds.play("umbrella_swing")
+				motion.kick(Vector2(1.18, 0.88))
+			charge_hold = 0.0
 	if phase == "peace" and grief <= 0 and x >= RIGHT_EXIT_X and (Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT) or (dash_time > 0 and facing > 0)):
 		enter_next_chapter()
 		return
@@ -555,13 +827,62 @@ func _physics_process(delta: float) -> void:
 		combat_sounds.play("umbrella_swing")
 	var dash_active := dash_time > 0.0
 	dash_time = maxf(0.0, dash_time - delta)
+	if dash_time <= 0.0 or y < FLOOR - 0.1:
+		rolling = false
+	spin_time = maxf(0.0, spin_time - delta)
+	combo_timer = maxf(0.0, combo_timer - delta)
+	hurt_time = maxf(0.0, hurt_time - delta)
+	land_time = maxf(0.0, land_time - delta)
+	plunge_land = maxf(0.0, plunge_land - delta)
+	heavy_time = maxf(0.0, heavy_time - delta)
+	spin_cooldown = maxf(0.0, spin_cooldown - delta)
 	dash_cooldown = maxf(0.0, dash_cooldown - delta)
 	invincible = maxf(0.0, invincible - delta)
-	walk.advance(x - previous_x, y >= FLOOR and attack_time <= 0.0 and dash_time <= 0.0)
-	if phase == "battle":
-		# A landed umbrella hit cancels the pending attack before its hitbox runs.
-		if attack_time > 0.09 and attack_time < 0.25 and not hit_this_swing and battle_elapsed >= OPENING_GRACE and (boss_x - x) * facing > 0 and absf(x - boss_x) < (58.0 if attack_up else 85.0) and (boss_air_y > -105.0 if attack_up else boss_air_y > -35.0) and y > FLOOR - 100.0:
+	walk.advance(x - previous_x, y >= FLOOR and attack_time <= 0.0 and dash_time <= 0.0 and spin_time <= 0.0)
+	if phase == "battle" and battle_elapsed >= OPENING_GRACE:
+		# The plunging umbrella strikes whatever is under it, then she bounces clear.
+		if (plunging or plunge_land > PLUNGE_LAND_TIME - 0.05) and not plunge_hit and absf(x - boss_x) < PLUNGE_REACH and y > FLOOR + boss_air_y - 150.0:
+			plunge_hit = true
+			# A clean bounce off her gives the dash back, to keep the pressure on.
+			dash_cooldown = 0.0
+			invincible = maxf(invincible, 0.35)
+			if plunging:
+				plunging = false
+				vy = -300.0
 			apply_boss_hit()
+			if phase != "battle":
+				queue_redraw()
+				return
+		# The heavy thrust reaches further and bites twice as deep.
+		var thrust_for := HEAVY_TIME - heavy_time
+		if heavy_time > 0.0 and not heavy_hit and thrust_for >= 0.06 and thrust_for <= 0.2 and (boss_x - x) * facing > 0.0 and absf(x - boss_x) < HEAVY_REACH and boss_air_y > -40.0:
+			heavy_hit = true
+			if grief > 1:
+				grief -= 1
+				popups.append({"at": Vector2(boss_x + randf_range(-18.0, 18.0), FLOOR - 172.0 + boss_air_y), "text": "-1", "age": 0.0})
+			apply_boss_hit()
+			if phase != "battle":
+				queue_redraw()
+				return
+	if phase == "battle":
+		# The whirling canopy strikes once, on whichever side she stands.
+		var spun := SPIN_TIME - spin_time
+		if spin_time > 0.0 and not spin_hit and spun >= SPIN_HIT_FROM and spun <= SPIN_HIT_UNTIL and battle_elapsed >= OPENING_GRACE and absf(x - boss_x) < SPIN_REACH and boss_air_y > -60.0:
+			spin_hit = true
+			apply_boss_hit()
+			if phase != "battle":
+				queue_redraw()
+				return
+		# A landed umbrella hit cancels the pending attack before its hitbox runs.
+		# The second slash of the combo rises and the third steps in, so each reaches differently.
+		var slash_reach := 58.0 if attack_up else (FINISHER_REACH if combo_step == 2 else 85.0)
+		var slash_ceiling := -105.0 if attack_up or combo_step == 1 else -35.0
+		if attack_time > 0.09 and attack_time < 0.25 and not hit_this_swing and battle_elapsed >= OPENING_GRACE and (boss_x - x) * facing > 0 and absf(x - boss_x) < slash_reach and boss_air_y > slash_ceiling and y > FLOOR - 100.0:
+			apply_boss_hit()
+			if combo_step == 2 and not attack_up:
+				# The finisher lands heavier.
+				impact_pause = HIT_PAUSE * 1.7
+				juice.punch(boss_spark_position, 1.2, false)
 		if phase != "battle":
 			queue_redraw()
 			return
@@ -610,7 +931,9 @@ func apply_boss_hit() -> void:
 	shake_time = HIT_SHAKE_DURATION
 	var final_blow := grief <= 0
 	boss_white = BOSS_WHITE_TIME
-	boss_motion.recoil(1.4 if final_blow else 1.0)
+	# The struck drawing already leans back; the spring only adds a small jolt.
+	boss_motion.recoil(0.7 if final_blow else 0.45)
+	boss_motion.flick(Vector2(facing * 80.0, -20.0))
 	popups.append({"at": Vector2(boss_x + randf_range(-18.0, 18.0), FLOOR - 150.0 + boss_air_y), "text": "-1", "age": 0.0})
 	hit_fx.burst(boss_spark_position, facing, final_blow)
 	bloom.burst(boss_spark_position, WISTERIA, 30 if final_blow else 12, 340.0, Vector2(facing, -0.5))
@@ -705,7 +1028,60 @@ func current_boss_pose() -> Texture2D:
 		return boss_cast_frames[mini(int(boss_time / BLOSSOM_CAST_DURATION * 3.0), 2)]
 	return boss_idle_frame
 
+# What to draw: the gameplay pose, or one of the extra reaction drawings where
+# the fight would otherwise hold a single frame. Presentation only.
+# Which of the eight whip poses the vine's progress calls for.
+func boss_whip_frame() -> int:
+	if not is_instance_valid(current_vine):
+		return 0
+	var vine = current_vine
+	if vine.stage == vine.Stage.WARNING:
+		var wound: float = vine.elapsed / maxf(vine.warning_duration, 0.01)
+		return 0 if wound < 0.2 else (1 if wound < 0.45 else (2 if wound < 0.75 else 3))
+	if vine.stage == vine.Stage.EXTENDING:
+		return 4 if vine.elapsed < vine.warning_duration + vine.extend_duration * 0.5 else 5
+	if vine.stage == vine.Stage.HOLDING:
+		return 5
+	if vine.stage == vine.Stage.RELAXING:
+		var relax_at: float = vine.snap_time() + vine.hold_duration
+		return 6 if vine.elapsed < relax_at + vine.relax_duration * 0.6 else 7
+	return 7 if vine.stage == vine.Stage.RETRACTING else 0
+
+func boss_display_pose() -> Texture2D:
+	if phase != "battle":
+		return current_boss_pose()
+	if boss_state in ["whip_prepare", "whip_release", "leap_whip"]:
+		return boss_whip_frames[boss_whip_frame()]
+	if boss_state == "blossom_cast":
+		return boss_whip_frames[mini(int(boss_time / BLOSSOM_CAST_DURATION * 3.0), 2)]
+	if boss_state == "leap_rise":
+		return boss_leap_new_frames[2 if boss_time < leap_rise_duration * 0.35 else 3]
+	if boss_state == "leap_dive":
+		return boss_leap_new_frames[5]
+	if boss_state in ["backhop", "vault", "opening_retreat"]:
+		var hop_for := 0.8 if boss_state == "opening_retreat" else (BOSS_BACKHOP_DURATION if boss_state == "backhop" else BOSS_VAULT_DURATION)
+		var hopped := boss_time / hop_for
+		return boss_leap_new_frames[2 if hopped < 0.2 else (3 if hopped < 0.55 else (5 if hopped < 0.85 else 6))]
+	var ready: Texture2D = boss_reaction_frames[int(flower_bob * READY_FRAME_RATE) % 2]
+	if boss_state == "ouch":
+		if boss_time < HURT_RECOIL_TIME:
+			return boss_reaction_frames[2]
+		return boss_reaction_frames[3] if boss_time < HURT_STAGGER_TIME else ready
+	if boss_state in ["recover", "rest"] and landing_time > 0.0:
+		return boss_leap_new_frames[6]
+	if boss_state == "recover":
+		return boss_reaction_frames[5] if open_window_time > 0.0 else ready
+	if boss_state == "rest":
+		return boss_stride_frames[int(boss_walk_distance / STRIDE_FRAME_DISTANCE) % boss_stride_frames.size()] if boss_is_walking else ready
+	return current_boss_pose()
+
 func flash_frame_for_boss_pose(pose: Texture2D) -> Texture2D:
+	var reaction := boss_reaction_frames.find(pose)
+	if reaction >= 0:
+		return boss_reaction_flash_frames[reaction]
+	var stride := boss_stride_frames.find(pose)
+	if stride >= 0:
+		return boss_stride_flash_frames[stride]
 	var index := boss_walk_frames.find(pose)
 	if index >= 0:
 		return boss_walk_flash_frames[index]
@@ -809,6 +1185,18 @@ func vine_pose_frame() -> int:
 	return 0
 
 func boss_hand_offset() -> Vector2:
+	var shown_pose := boss_display_pose()
+	var reaction := boss_reaction_frames.find(shown_pose)
+	if reaction >= 0:
+		return REACTION_HAND_OFFSETS[reaction]
+	if shown_pose in boss_stride_frames:
+		return STRIDE_HAND_OFFSET
+	var whip_pose := boss_whip_frames.find(shown_pose)
+	if whip_pose >= 0:
+		return WHIP_HAND_OFFSETS[whip_pose]
+	var leap_pose := boss_leap_new_frames.find(shown_pose)
+	if leap_pose >= 0:
+		return LEAP_NEW_HAND_OFFSETS[leap_pose]
 	var offset := VINE_STAFF_LOW_OFFSET
 	if boss_state == "ouch":
 		var cast_frame := boss_cast_frames.find(boss_held_hit_frame)
@@ -1032,7 +1420,8 @@ func update_boss(delta: float) -> void:
 		elif silk_guard.intercepts(old, current, Vector2(x, y)):
 			var velocity := (Vector2(boss_x, FLOOR + boss_air_y - 70) - current).normalized() * 340.0
 			s.reflected = true
-			s.guard_damage = silk_guard.claim_counter()
+			# Only an umbrella opened just in time sends the petal back with force.
+			s.guard_damage = silk_guard.elapsed <= PERFECT_GUARD and silk_guard.claim_counter()
 			s.vx = velocity.x
 			s.vy = velocity.y
 			silk_guard.deflect()
@@ -1065,14 +1454,23 @@ func damage_player(from_flower: bool, source: Vector2 = Vector2(INF, INF)) -> vo
 	if phase == "battle" and silk_guard.blocks_body(Vector2(x, y), guard_threat):
 		silk_guard.deflect()
 		combat_sounds.play("umbrella_hit")
-		hit_fx.burst(silk_guard.center(Vector2(x, y)), facing, false, true)
+		# Opened just before the blow: a perfect guard, which strikes back. Later, it only blocks.
+		var perfect: bool = silk_guard.elapsed <= PERFECT_GUARD
+		hit_fx.burst(silk_guard.center(Vector2(x, y)), facing, perfect, true)
 		motion.kick(Vector2(0.88, 1.08))
-		if silk_guard.claim_counter():
+		if perfect and silk_guard.claim_counter():
+			popups.append({"at": Vector2(x - 34.0, y - 92.0), "text": "Perfect!", "age": 0.0, "color": Color(1.0, 0.9, 0.55)})
 			apply_boss_hit()
 		return
 	if invincible > 0.0:
 		return
 	silk_guard.cancel()
+	spin_time = 0.0
+	hurt_time = HURT_TIME
+	plunging = false
+	gliding = false
+	heavy_time = 0.0
+	charge_hold = 0.0
 	hp -= 1
 	girl_flash = GIRL_HIT_FLASH
 	girl_spark = HIT_SPARK_DURATION
@@ -1120,10 +1518,12 @@ func animate_boss(delta: float) -> void:
 					# The arm snaps out and the body follows it.
 					boss_motion.kick(Vector2(1.1, 0.93))
 					boss_motion.shove(0.07)
+					boss_motion.flick(Vector2(boss_facing * 45.0, 0.0))
 				"blossom_cast":
 					boss_motion.kick(Vector2(0.92, 1.1))
 			if was in ["leap_dive", "backhop", "vault", "opening_retreat"] and boss_state in ["recover", "rest"]:
-				# Landing: flatten, then spring back up through a puff of dust and petals.
+				# Landing: crouch and flatten, then spring back up through dust and petals.
+				landing_time = LANDING_CROUCH_TIME
 				boss_motion.kick(Vector2(1.24, 0.78))
 				cotton.dust(Vector2(boss_x - 10.0, FLOOR), -1.0)
 				cotton.dust(Vector2(boss_x + 10.0, FLOOR), 1.0)
@@ -1133,6 +1533,7 @@ func animate_boss(delta: float) -> void:
 		boss_motion.kick(Vector2(1.1, 0.92))
 		bloom.burst(Vector2(boss_x, FLOOR - 150.0), WISTERIA, 26, 300.0, Vector2.UP)
 	shown_cast_released = cast_released
+	landing_time = maxf(0.0, landing_time - delta)
 	var goal := 0.0
 	if fighting:
 		match boss_state:
@@ -1149,20 +1550,110 @@ func animate_boss(delta: float) -> void:
 			"backhop", "opening_retreat":
 				goal = -0.09
 			"ouch":
-				goal = -0.04
+				goal = 0.0
 			"recover":
 				# Winded after a big move: this is the opening to strike.
-				goal = 0.05 if open_window_time > 0.0 else 0.0
+				goal = 0.0
 			"rest":
 				goal = 0.035 if boss_is_walking else 0.0
 	boss_motion.lean_goal = goal
 	boss_motion.advance(delta, -boss_facing, foot, fighting and boss_state in BOSS_TRAIL_STATES)
 
-func draw_boss_silhouette(canvas: CanvasItem) -> void:
-	if boss_silhouette.is_empty():
+# One of Xiaoyu's drawn move frames, or null where her usual poses apply.
+# `from`..`to` are the frames of an eight-pose move that `progress` (0-1) runs through evenly.
+func move_frame_at(move: String, progress: float, from: int = 1, to: int = 7) -> Texture2D:
+	return moves[move][clampi(from + int(progress * float(to - from + 1)), from, to)]
+
+# A move played with hand-set timing: `frames[i]` shows until `until[i]` seconds have passed.
+# Quick through the wind-up, a long hold on the extreme pose, then an easy recovery.
+func move_frame_timed(move: String, elapsed: float, frames: Array, until: Array) -> Texture2D:
+	for i in until.size():
+		if elapsed < until[i]:
+			return moves[move][frames[i]]
+	return moves[move][frames[-1]]
+
+func xiaoyu_move_frame() -> Texture2D:
+	move_mirror = false
+	if moves.is_empty():
+		return null
+	if phase == "failed":
+		return move_frame_timed("hurt", defeat_time, [5, 6, 7], [0.14, 0.32])
+	if hurt_time > 0.0:
+		return move_frame_timed("hurt", HURT_TIME - hurt_time, [1, 2, 3, 4], [0.05, 0.16, 0.26])
+	if silk_guard.presenting():
+		return null
+	if spin_time > 0.0:
+		return move_frame_at("spin", 1.0 - spin_time / SPIN_TIME, 0, 6)
+	if rolling and dash_time > 0.0:
+		return move_frame_at("roll", 1.0 - dash_time / ROLL_TIME, 1, 7)
+	if plunging:
+		# Turn the umbrella over, then hold the dive.
+		return moves["plunge"][2] if plunge_time < 0.08 else moves["plunge"][3 + int(plunge_time * 12.0) % 2]
+	if plunge_land > 0.0:
+		return move_frame_timed("plunge", PLUNGE_LAND_TIME - plunge_land, [6, 7], [0.14])
+	if heavy_time > 0.0:
+		return move_frame_timed("charge", HEAVY_TIME - heavy_time, [4, 5, 6, 7], [0.04, 0.18, 0.25])
+	if dash_time > 0.0:
+		return null
+	if attack_time > 0.0:
+		var slash: String = "slash_b" if attack_up else COMBO_SLASHES[combo_step]
+		# The rising slash's sixth drawing has the umbrella open; it is skipped.
+		var recover := 5 if slash == "slash_b" else 6
+		return move_frame_timed(slash, ATTACK_TIME - attack_time, [1, 2, 3, 4, 5, recover, 7], [0.02, 0.04, 0.06, 0.09, 0.2, 0.26])
+	if slash_settle > 0.0:
+		return moves[settled_slash][7]
+	if charge_hold > 0.08:
+		# Sink into the stance, then tremble while the charge is held.
+		if charge_hold < 0.22:
+			return moves["charge"][1]
+		return moves["charge"][2 + int(charge_hold * 12.0) % 2]
+	if gliding:
+		if glide_time < 0.1:
+			return moves["glide"][1 if glide_time < 0.05 else 2]
+		return moves["glide"][3 + int((glide_time - 0.1) * 8.0) % 5]
+	if y < FLOOR - 0.1:
+		if vy < -200.0:
+			return moves["jump"][2]
+		if vy < -60.0:
+			return moves["jump"][3]
+		return moves["jump"][4 if vy < 90.0 else 5]
+	if land_time > 0.0:
+		return moves["jump"][6 if land_time > LAND_TIME * 0.4 else 7]
+	if phase not in ["battle", "explore", "peace"]:
+		return moves["idle"][int(feedback_clock * IDLE_FRAME_RATE) % 8]
+	if turn_time > 0.0:
+		# Twist to face the viewer the old way round, then unwind into the new facing.
+		var turned := 1.0 - turn_time / TURN_TIME
+		move_mirror = turned < 0.6
+		return moves["turn"][[1, 2, 3, 2, 1][mini(int(turned * 5.0), 4)]]
+	if skid_time > 0.0:
+		return moves["run"][7]
+	if running:
+		return moves["run"][1 + int(run_distance / RUN_FRAME_DISTANCE) % 6]
+	if walk.walking:
+		return moves["walk"][1 + int(walk_distance / WALK_FRAME_DISTANCE) % 6]
+	return moves["idle"][int(idle_clock * IDLE_FRAME_RATE) % 8]
+
+# The drawn effect that goes with her move in progress: a crescent for each slash, a streak
+# for the heavy thrust, a ring for the spin, a shockwave where the plunge lands.
+func draw_move_effects(foot: Vector2) -> void:
+	var swung := ATTACK_TIME - attack_time
+	if attack_time > 0.0 and swung >= 0.07 and swung <= 0.22:
+		MoveEffects.draw(self, "slash_b" if attack_up else COMBO_SLASHES[combo_step], foot, facing, (swung - 0.07) / 0.15)
+	var thrust_for := HEAVY_TIME - heavy_time
+	if heavy_time > 0.0 and thrust_for >= 0.04 and thrust_for <= 0.24:
+		MoveEffects.draw(self, "thrust", foot, facing, (thrust_for - 0.04) / 0.2)
+	var spun := SPIN_TIME - spin_time
+	if spin_time > 0.0 and spun >= 0.1 and spun <= 0.46:
+		# The ring flips with each half turn, so it reads as whirling.
+		MoveEffects.draw(self, "spin", foot, 1 if int(spun * 12.0) % 2 == 0 else -1, (spun - 0.1) / 0.5)
+	if plunge_land > 0.0:
+		MoveEffects.draw(self, "shock", foot, facing, 1.0 - plunge_land / PLUNGE_LAND_TIME)
+
+func draw_boss(canvas: CanvasItem) -> void:
+	if boss_drawing.is_empty():
 		return
-	canvas.draw_set_transform(boss_motion.last_pose[0], boss_motion.last_pose[1], boss_motion.last_pose[2])
-	canvas.draw_texture_rect(boss_silhouette[0], boss_silhouette[1], false)
+	boss_motion.draw(canvas, boss_drawing[0], boss_drawing[0], boss_drawing[1], boss_drawing[2], boss_drawing[3], boss_drawing[4], boss_drawing[5])
 
 func draw_fx(canvas: CanvasItem) -> void:
 	bloom.draw(canvas)
@@ -1248,7 +1739,7 @@ func _draw() -> void:
 	if inventory.opened:
 		return
 	var calm_pose := phase in ["explore", "dialogue", "settling", "peace", "leaving"]
-	var pose_tex: Texture2D = current_boss_pose()
+	var pose_tex: Texture2D = boss_display_pose()
 	if calm_pose:
 		pose_tex = boss_dance_frames[0 if int(floor(flower_bob * CALM_BREATH_FRAME_RATE)) % 2 == 0 else 3]
 	var boss_tex: Texture2D = flash_frame_for_boss_pose(pose_tex) if boss_flash > 0.0 else pose_tex
@@ -1276,12 +1767,12 @@ func _draw() -> void:
 		else:
 			swell = Vector2.ONE
 		if boss_state == "rest" and boss_is_walking:
-			step_bob = -2.0 * absf(sin(boss_walk_distance / BOSS_WALK_FRAME_DISTANCE * PI))
+			step_bob = -2.0 * absf(sin(boss_walk_distance / (STRIDE_FRAME_DISTANCE * 4.0) * PI))
 	var boss_rect := Rect2(roundf(-boss_w / 2), -BOSS_FRAME_FOOT_Y, boss_w, boss_h)
-	boss_motion.draw(self, boss_tex, pose_tex, -boss_facing, Vector2(roundf(boss_x), roundf(FLOOR + boss_air_y + step_bob)), boss_rect, swell, breeze * 0.006)
-	# White silhouette on its own layer: solid on the hit, then fading.
-	boss_silhouette = [pose_tex, boss_rect]
-	boss_flash_layer.hit_flash(boss_white / BOSS_WHITE_TIME)
+	# The cloth layer paints her, with the hit flash: solid white on the blow, then fading.
+	boss_drawing = [pose_tex, -boss_facing, Vector2(roundf(boss_x), roundf(FLOOR + boss_air_y + step_bob)), boss_rect, swell, breeze * 0.006]
+	var whiten := maxf(BOSS_FLASH_BLEND if boss_flash > 0.0 else 0.0, minf(1.0, boss_white / BOSS_WHITE_TIME * 1.6))
+	boss_layer.pose(boss_motion.local_drag(), 1.0, whiten)
 	if phase == "peace" and absf(x - boss_x) < 115.0:
 		label("[E] Listen", Vector2(boss_x - 40, 292), 16, Color("ffe7bb"))
 	if phase in ["battle", "settling"]:
@@ -1311,26 +1802,32 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if girl_flash > 0.0 or invincible <= 0.0 or int(invincible * 14) % 2 == 0:
 		# Mirror body and weapon together around the same foot anchor.
-		draw_set_transform(foot, 0.0, Vector2(facing * motion.squash.x, motion.squash.y))
-		if not silk_guard.presenting():
+		# Her moves are whole drawings, body and umbrella together; the first half of a turn
+		# is still drawn facing the old way.
+		var move_frame: Texture2D = xiaoyu_move_frame()
+		draw_set_transform(foot, 0.0, Vector2((-facing if move_mirror else facing) * motion.squash.x, motion.squash.y))
+		if move_frame != null:
+			draw_texture_rect(move_frame, Rect2(-MOVE_FOOT, MOVE_FRAME_SIZE), false, Color(4, 4, 4) if girl_flash > 0.0 else Color.WHITE)
+		elif not silk_guard.presenting():
 			if pose == 0 and walk.walking and girl_flash <= 0.0:
 				walk.draw_body(self, girl[0])
 			else:
 				var body_tex: Texture2D = girl_flash_frames[pose] if girl_flash > 0.0 else tex
 				var size := body_tex.get_size()
 				draw_texture_rect(body_tex, Rect2(Vector2(-floorf(size.x / 2), -size.y), size), false)
-		if not silk_guard.presenting():
+		if move_frame == null and not silk_guard.presenting():
 			var weapon := umbrella_pose() if attack_time > 0.0 else {"pivot": foot + Vector2(-2 * facing, -24), "angle": 0.38}
 			draw_set_transform((weapon.pivot as Vector2).round(), weapon.angle * facing, Vector2(facing, 1))
 			draw_texture_rect(umbrella, Rect2(-9, -4, 60, 11), false)
 		draw_set_transform(Vector2.ZERO)
-		if attack_time > 0.20 and attack_time < 0.28 and not silk_guard.presenting():
+		if move_frame == null and attack_time > 0.20 and attack_time < 0.28 and not silk_guard.presenting():
 			var thrust := umbrella_pose()
 			var aim := (thrust.tip as Vector2) - (thrust.pivot as Vector2)
 			for i in 3:
 				var side := aim.normalized().orthogonal() * float(i - 1) * 3.0
 				draw_line(thrust.pivot + aim.normalized() * 25.0 + side, thrust.pivot + aim.normalized() * 47.0 + side, Color(0.68, 0.94, 1.0, 0.5), 1.1, true)
 	silk_guard.draw(self, foot)
+	draw_move_effects(foot)
 	if boss_spark > 0.0:
 		draw_hit_spark(boss_spark_position, boss_spark, Color(0.9, 1.0, 1.0))
 	if girl_spark > 0.0:
@@ -1347,7 +1844,7 @@ func _draw() -> void:
 	if grief > 0:
 		label(LANG.t("HEALTH") + "  " + "●".repeat(hp) + "○".repeat(6 - hp), Vector2(28, 61), 16, Color("eec9aa"))
 	if phase == "battle":
-		KeyHints.draw(self, FONT, [["J", "Attack", attack_time > 0.0], ["K", "Guard", silk_guard.active()], ["Shift", "Dodge", dash_time > 0.0]])
+		KeyHints.draw(self, FONT, [["J", "Attack", attack_time > 0.0], ["L", "Spin", spin_time > 0.0], ["K", "Guard", silk_guard.active()], ["Shift", "Roll", dash_time > 0.0]])
 		label("Wisteria Spirit's Grief", Vector2(430, 34), 16)
 		draw_rect(Rect2(350, 44, BOSS_BAR_WIDTH, 8), Color("384055"))
 		draw_rect(Rect2(350, 44, BOSS_BAR_WIDTH * grief / MAX_GRIEF, 8), Color("d89bb8"))

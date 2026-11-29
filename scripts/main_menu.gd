@@ -255,9 +255,9 @@ func _show_settings() -> void:
 	language.pressed.connect(_switch_language)
 	modal_content.add_child(language)
 	if LANG.is_zh():
-		_modal_text("A / D 或方向键：移动    空格：跳跃\nJ：挥伞 / 反弹狐火（第三章）\nW / 上 + J：上挑（第一章）\nShift：闪避    K：撑开蚕丝伞防御（第一章之后）    E：倾听    Ctrl：快进对话\n1：装备伞 / M：记忆册（第一章）    B：随身之物\nEsc：暂停    暂停时按 Q：主菜单\n\n“继续旅程”会从你完成的最远一章之后开始。在“记忆”里可以阅读故事，或重玩已通关的章节。")
+		_modal_text("A / D 或方向键：移动    空格：跳跃\nJ：挥伞 / 反弹狐火（第三章）\nW / 上 + J：上挑（第一章）\nShift：闪避    第二章新增：Shift 翻滚、L 旋伞、连按 J 三连击、空中 J 下劈、按住 J 再松开蓄力重击、下落时按住空格撑伞滑翔    K：撑开蚕丝伞防御（第一章之后）    E：倾听    Ctrl：快进对话\n1：装备伞 / M：记忆册（第一章）    B：随身之物\nEsc：暂停    暂停时按 Q：主菜单\n\n“继续旅程”会从你完成的最远一章之后开始。在“记忆”里可以阅读故事，或重玩已通关的章节。")
 	else:
-		_modal_text("A / D or arrows: Move    Space: Jump\nJ: Umbrella strike / reflect foxfire (Chapter Three)\nW / Up + J: Upward strike (Chapter One)\nShift: Dodge    K: Guard with the silk umbrella (after Chapter One)    E: Listen    Ctrl: Fast-forward dialogue\n1: Equip umbrella / M: Memories (Chapter One)    B: Belongings\nEsc: Pause    Q while paused: Main menu\n\nContinue Journey starts after your furthest completed chapter. Read stories or replay cleared chapters in Memories.")
+		_modal_text("A / D or arrows: Move    Space: Jump\nJ: Umbrella strike / reflect foxfire (Chapter Three)\nW / Up + J: Upward strike (Chapter One)\nShift: Dodge    New in Chapter Two: Shift roll, L umbrella spin, J-J-J combo, J in the air to plunge, hold then release J for a heavy thrust, hold Space while falling to glide    K: Guard with the silk umbrella (after Chapter One)    E: Listen    Ctrl: Fast-forward dialogue\n1: Equip umbrella / M: Memories (Chapter One)    B: Belongings\nEsc: Pause    Q while paused: Main menu\n\nContinue Journey starts after your furthest completed chapter. Read stories or replay cleared chapters in Memories.")
 	_add_close()
 
 func _switch_language() -> void:

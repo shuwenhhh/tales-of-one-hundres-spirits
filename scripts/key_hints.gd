@@ -3,7 +3,7 @@ extends RefCounted
 # Action tiles in the bottom-right corner of the 960x540 screen: a drawn icon,
 # the key that triggers it on a small tag, and the action's name underneath.
 # Each hint is [key text, action name, lit]; a lit tile shows the action in use.
-# The icon is chosen by the action name: "Attack", "Guard" or "Dodge".
+# The icon is chosen by the action name: "Attack", "Spin", "Guard", "Dodge" or "Roll".
 
 const LANG := preload("res://scripts/lang.gd")
 const TILE := 44.0
@@ -35,7 +35,9 @@ static func draw(canvas: CanvasItem, font: Font, hints: Array) -> void:
 				_attack(canvas, center, ink, accent)
 			"Guard":
 				_guard(canvas, center, ink, accent)
-			"Dodge":
+			"Spin":
+				_spin(canvas, center, ink, accent)
+			"Dodge", "Roll":
 				_dodge(canvas, center, ink, accent)
 		# Key tag on the tile's top-left corner.
 		var tag_width := maxf(18.0, font.get_string_size(key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 8.0)
@@ -79,6 +81,18 @@ static func _guard(canvas: CanvasItem, c: Vector2, ink: Color, accent: Color) ->
 	canvas.draw_line(c + Vector2(0, -16), c + Vector2(0, -11), ink, 1.6, true)
 	canvas.draw_line(c + Vector2(0, 0), c + Vector2(0, 12), ink, 2.0, true)
 	canvas.draw_arc(c + Vector2(3, 12), 3.0, 0.0, PI, 8, ink, 2.0, true)
+
+# The open umbrella seen from above, whirling.
+static func _spin(canvas: CanvasItem, c: Vector2, ink: Color, accent: Color) -> void:
+	canvas.draw_circle(c, 11.0, ink)
+	for rib in 8:
+		canvas.draw_line(c, c + Vector2.from_angle(rib * TAU / 8.0) * 11.0, accent, 1.0, true)
+	canvas.draw_circle(c, 2.0, accent)
+	for turn: float in [0.0, PI]:
+		canvas.draw_arc(c, 16.0, turn + 0.3, turn + 1.9, 10, accent, 2.0, true)
+		var tip := c + Vector2.from_angle(turn + 1.9) * 16.0
+		canvas.draw_line(tip, tip + Vector2.from_angle(turn + 0.4) * 5.0, accent, 2.0, true)
+		canvas.draw_line(tip, tip + Vector2.from_angle(turn + 3.2) * 5.0, accent, 2.0, true)
 
 # A burst of speed.
 static func _dodge(canvas: CanvasItem, c: Vector2, ink: Color, accent: Color) -> void:

@@ -28,6 +28,13 @@ var side := 1.0
 var live := false
 var ghosts: Array[Dictionary] = []
 var ghost_clock := 0.0
+# Loose cloth and hair: how far, in screen pixels, they trail behind the body.
+# It follows the body's speed through a soft spring, so it overshoots and swings back.
+const DRAG_PER_SPEED := 0.02
+const DRAG_LIMIT := 5.0
+var drag := Vector2.ZERO
+var drag_speed := Vector2.ZERO
+var last_foot := Vector2.INF
 # Where the body was last drawn: [origin, angle, scale].
 var last_pose: Array = [Vector2.ZERO, 0.0, Vector2.ONE]
 
@@ -46,8 +53,23 @@ func recoil(strength := 1.0) -> void:
 	shudder = minf(1.0, strength)
 	squash = Vector2(0.86, 1.14)
 
+# Throw the loose cloth and hair in a direction, in screen pixels per second.
+func flick(push: Vector2) -> void:
+	drag_speed += push
+
+# The trail in the undrawn sprite's own space, for the cloth shader.
+func local_drag() -> Vector2:
+	return Vector2(drag.x * signf(width()), drag.y * 0.5)
+
 func advance(delta: float, flip: float, foot: Vector2, trail: bool) -> void:
 	clock += delta
+	var speed := Vector2.ZERO
+	if last_foot != Vector2.INF and delta > 0.0 and foot.distance_to(last_foot) < 60.0:
+		speed = (foot - last_foot) / delta
+	last_foot = foot
+	var goal := (-speed * DRAG_PER_SPEED).limit_length(DRAG_LIMIT)
+	drag_speed += ((goal - drag) * 140.0 - drag_speed * 9.0) * delta
+	drag = (drag + drag_speed * delta).limit_length(DRAG_LIMIT * 1.6)
 	squash = squash.lerp(Vector2.ONE, 1.0 - exp(-11.0 * delta))
 	# Damped spring: a little overshoot, settled within about a third of a second.
 	lean_speed += ((lean_goal - lean) * 190.0 - lean_speed * 15.0) * delta
@@ -77,6 +99,9 @@ func clear() -> void:
 	shudder = 0.0
 	blend = 0.0
 	previous = null
+	drag = Vector2.ZERO
+	drag_speed = Vector2.ZERO
+	last_foot = Vector2.INF
 
 # Mirror scale to draw with: thins to a sliver in the middle of a turn.
 func width() -> float:

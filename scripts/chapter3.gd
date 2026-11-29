@@ -40,6 +40,8 @@ var turn_time := -1.0
 var umbrella: Texture2D
 var walk = preload("res://scripts/hero_walk.gd").new()
 var silk_guard = preload("res://scripts/silk_guard.gd").new()
+# Her drawn moves and the new ones (roll, spin, plunge, heavy thrust, glide), shared by the chapters.
+var hero_moves = preload("res://scripts/xiaoyu_moves.gd").new()
 var inventory = preload("res://scripts/inventory_panel.gd").new()
 var combat_sounds = preload("res://scripts/combat_sounds.gd").new()
 var dialogue_box = preload("res://scripts/dialogue_box.gd").new()
@@ -131,10 +133,12 @@ func _ready() -> void:
 	combat_sounds.setup(self)
 	dialogue_box.mount(self)
 	silk_guard.setup(JOURNEY.has_silk_guard())
+	hero_moves.setup(self, FLOOR)
 	inventory.mount(self)
 	queue_redraw()
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	hero_moves.key_event(event)
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var key: int = event.physical_keycode
@@ -179,6 +183,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			combat_sounds.play("umbrella_swing")
 		return
 	if silk_guard.active():
+		return
+	if hero_moves.press(key):
 		return
 	if key in [KEY_SPACE, KEY_SHIFT]:
 		silk_guard.interrupt_close()
@@ -277,6 +283,7 @@ func _next_line() -> void:
 
 func _process(delta: float) -> void:
 	weather.advance(delta)
+	hero_moves.tick(delta)
 	if not paused and not inventory.opened:
 		feedback_clock += delta
 		if hit_stop <= 0.0:
@@ -314,9 +321,11 @@ func _physics_process(delta: float) -> void:
 			facing = silk_guard.facing
 		elif axis != 0:
 			silk_guard.interrupt_close()
+		if hero_moves.rooted():
+			axis = 0
 		if axis != 0:
 			facing = axis
-		player.x = clampf(player.x + axis * (410.0 if dash_time > 0.0 else WALK_SPEED) * delta, 35.0, 925.0)
+		player.x = clampf(player.x + (axis * (410.0 if dash_time > 0.0 else WALK_SPEED * hero_moves.pace()) + hero_moves.drive()) * delta, 35.0, 925.0)
 		vy = minf(vy + 950.0 * delta, 600.0)
 		player.y = minf(FLOOR, player.y + vy * delta)
 		if player.y >= FLOOR:
@@ -333,11 +342,16 @@ func _physics_process(delta: float) -> void:
 	dash_time = maxf(0.0, dash_time - delta)
 	dash_cooldown = maxf(0.0, dash_cooldown - delta)
 	invincible = maxf(0.0, invincible - delta)
+	hero_moves.physics(delta)
 	boss_flash = maxf(0.0, boss_flash - delta)
 	player_flash = maxf(0.0, player_flash - delta)
 	walk.advance(player.x - old_x, player.y >= FLOOR and attack_time <= 0.0 and dash_time <= 0.0 and phase in ["explore", "battle", "peace"])
 	if phase == "battle":
 		_update_attacks(delta)
+		# The spin, the plunge and the heavy thrust land through the same door as her slash.
+		var struck: int = hero_moves.strike(boss_x, boss_rise) if phase == "battle" and boss_visible else 0
+		if struck > 0:
+			_hit_boss(struck)
 		if _umbrella_active() and not hit_this_swing and boss_visible:
 			var contact := _umbrella_contact()
 			if contact.is_finite():
@@ -631,6 +645,7 @@ func _damage_player(source: Vector2 = Vector2(INF, INF)) -> void:
 			_hit_boss(1)
 		return
 	silk_guard.cancel()
+	hero_moves.hurt()
 	hp -= 1
 	player_flash = 0.15
 	_trigger_impact(player + Vector2(0, -38))
@@ -764,15 +779,17 @@ func _draw() -> void:
 	if turn_time >= 0.0:
 		texture = turn_frames[mini(3, int(turn_time * 4.0))]
 	walk.draw_shadow(self, player, FLOOR)
+	# One of her drawn moves, body and umbrella together; otherwise her usual pose below.
+	var moved: bool = turn_time < 0.0 and hero_moves.draw(self, player, player_flash > 0.0)
 	if player_flash > 0.0 or invincible <= 0.0 or int(invincible * 12.0) % 2 == 0:
 		draw_set_transform(Vector2(roundf(player.x), roundf(player.y)), 0.0, Vector2(1 if turn_time >= 0.0 else facing, 1))
-		if not silk_guard.presenting():
+		if not moved and not silk_guard.presenting():
 			if pose == 0 and walk.walking and player_flash <= 0.0:
 				walk.draw_body(self, girl[0])
 			else:
 				var body_texture := _white_texture(texture) if player_flash > 0.0 else texture
 				draw_texture_rect(body_texture, Rect2(Vector2(-floorf(body_texture.get_width() / 2.0), -body_texture.get_height()), body_texture.get_size()), false)
-		if not silk_guard.presenting():
+		if not moved and not silk_guard.presenting():
 			var grip := _attack_grip() if attack_time > 0.0 else player + Vector2(-2 * facing, -24)
 			var weapon_facing := attack_facing if attack_time > 0.0 else facing
 			var angle := -0.08 if attack_time > 0.0 else 0.38
@@ -780,6 +797,7 @@ func _draw() -> void:
 			draw_texture_rect(umbrella, Rect2(-9, -4, 60, 11), false)
 		draw_set_transform(Vector2.ZERO)
 	silk_guard.draw(self, player)
+	hero_moves.draw_effects(self, player)
 	if hit_feedback > 0.0:
 		var t := 1.0 - hit_feedback / 0.35
 		if t < 0.22:

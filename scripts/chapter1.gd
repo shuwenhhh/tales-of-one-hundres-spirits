@@ -39,6 +39,8 @@ var facing = 1
 var moving = false
 var walk = preload("res://scripts/hero_walk.gd").new()
 var silk_guard = preload("res://scripts/silk_guard.gd").new()
+# Her drawn moves and the new ones (roll, spin, plunge, heavy thrust, glide), shared by the chapters.
+var hero_moves = preload("res://scripts/xiaoyu_moves.gd").new()
 var inventory = preload("res://scripts/inventory_panel.gd").new()
 var guard_practiced: bool = false
 const BLOOM := preload("res://scripts/bloom_burst.gd")
@@ -158,6 +160,7 @@ func _ready():
 	story_cocoon = pixel_texture("res://assets/chapter1/story_dialogue/cocoon.png")
 	# Chapter One always begins before this playthrough's gift, even on old saves.
 	silk_guard.setup(false)
+	hero_moves.setup(self, FLOOR_Y, 0.34, {"attack_time": "attack", "attack_cooldown": "attack_cd", "dash_time": "dash", "dash_cooldown": "dash_cd", "invincible": "invulnerable"})
 	guard_practiced = JOURNEY.silk_guard_practiced()
 	inventory.mount(self)
 	lesson_prompt = Label.new()
@@ -194,6 +197,7 @@ func _ready():
 	queue_redraw()
 
 func _unhandled_key_input(event):
+	hero_moves.key_event(event)
 	if not event.pressed or event.echo:
 		return
 	var key = event.physical_keycode
@@ -263,6 +267,9 @@ func _unhandled_key_input(event):
 			combat_sounds.play("umbrella_swing")
 		return
 	if silk_guard.active():
+		return
+	# Her moves all use the umbrella, so they need it in hand.
+	if equipped and hero_moves.press(key):
 		return
 	if key in [KEY_SPACE, KEY_SHIFT]:
 		silk_guard.interrupt_close()
@@ -490,6 +497,7 @@ func retry():
 
 func _process(delta: float) -> void:
 	weather.advance(delta)
+	hero_moves.tick(delta)
 	var frozen: bool = paused or memory_open or inventory.opened
 	battle_bgm.update(phase == "battle", delta, frozen)
 	fx_layer.visible = not frozen and phase != "dialogue"
@@ -578,13 +586,15 @@ func _physics_process(dt):
 		facing = silk_guard.facing
 	elif axis != 0:
 		silk_guard.interrupt_close()
+	if hero_moves.rooted():
+		axis = 0
 	moving = axis != 0
 	var dash_active: bool = dash > 0.0
 	if dash > 0:
 		player.x += facing * dash_speed * dt
 		dash -= dt
 	else:
-		player.x += axis * WALK_SPEED * dt
+		player.x += (axis * WALK_SPEED * hero_moves.pace() + hero_moves.drive()) * dt
 		if axis != 0:
 			facing = int(axis)
 	vy += 940 * dt
@@ -593,6 +603,12 @@ func _physics_process(dt):
 		player.y = FLOOR_Y
 		vy = 0
 	player.x = clampf(player.x, 30, 930)
+	hero_moves.physics(dt)
+	if phase == "battle":
+		# The spin, the plunge and the heavy thrust count as umbrella blows.
+		var struck: int = hero_moves.strike(boss.x, FLOOR_Y - boss.y)
+		if struck > 0:
+			_hero_move_hit(struck)
 	if phase == "peace" and resolve <= 0 and player.x >= RIGHT_EXIT_X and (axis > 0 or (dash > 0 and facing > 0)):
 		phase = "leaving"
 		call_deferred("enter_next_chapter")
@@ -871,6 +887,7 @@ func damage_player(source: Vector2 = Vector2(INF, INF)):
 	if invulnerable > 0 or phase != "battle":
 		return
 	silk_guard.cancel()
+	hero_moves.hurt()
 	hp -= 1
 	popups.append({"at": player + Vector2(-16.0, -78.0), "text": "-1 ●", "age": 0.0, "color": Color(1.0, 0.82, 0.45)})
 	bloom.burst(player + Vector2(0, -32), BLOOM.SILK, 14, 280.0)
@@ -882,6 +899,17 @@ func damage_player(source: Vector2 = Vector2(INF, INF)):
 
 func spawn_silk(pos: Vector2, velocity: Vector2, length: float = 44.0):
 	bullets.append({"pos": pos, "velocity": velocity, "life": 5.0,"length":length})
+
+func _hero_move_hit(amount: int) -> void:
+	if phase != "battle":
+		return
+	resolve = maxi(0, resolve - amount)
+	hit_position = Vector2(lerpf(player.x, boss.x, 0.7), player.y - 40.0)
+	trigger_impact()
+	if resolve <= 0:
+		win_battle()
+	else:
+		respond_to_ground_hit()
 
 func _silk_counter_boss() -> void:
 	if phase != "battle":
@@ -1294,14 +1322,16 @@ func draw_hero():
 	var lean: float = direction * extension * 0.05 if attack > 0 and not attack_up else 0.0
 	world_transform(Vector2.ZERO)
 	walk.draw_shadow(self, player, FLOOR_Y)
+	# One of her drawn moves, body and umbrella together; otherwise her usual pose below.
+	var moved: bool = equipped and hero_moves.draw(self, player + world_offset, false)
 	world_transform(player+body_offset, lean, Vector2(direction, 1))
-	if not silk_guard.presenting():
+	if not moved and not silk_guard.presenting():
 		if pose == 0 and attack <= 0 and walk.walking and moving:
 			walk.draw_body(self, frames[0], tint)
 		else:
 			draw_texture_rect(frames[pose], Rect2(Vector2(-floorf(size.x/2), -size.y), size), false, tint)
 	world_transform(Vector2.ZERO)
-	if equipped and not silk_guard.presenting():
+	if equipped and not moved and not silk_guard.presenting():
 		var walking_pose: bool = pose == 0 and attack <= 0 and walk.walking and moving
 		var grip: Vector2 = walk.carry_grip() if walking_pose else Vector2(-2,-24)
 		var angle := 0.18 if walking_pose else 0.38
@@ -1333,6 +1363,8 @@ func draw_hero():
 				var side := aim.orthogonal() * (i-1)*3
 				draw_line(pivot+aim*25+side,pivot+aim*47+side,Color(0.6,0.94,1,0.45),1.1,true)
 	silk_guard.draw(self, player)
+	if equipped:
+		hero_moves.draw_effects(self, player + world_offset)
 	if phase == "silk_reveal":
 		for i in range(4):
 			var t := (.95 - lesson_reveal - .18 - i * .035) / .38
