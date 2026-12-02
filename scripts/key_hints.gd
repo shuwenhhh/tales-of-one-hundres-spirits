@@ -3,6 +3,7 @@ extends RefCounted
 # Action tiles in the bottom-right corner of the 960x540 screen: a drawn icon,
 # the key that triggers it on a small tag, and the action's name underneath.
 # Each hint is [key text, action name, lit]; a lit tile shows the action in use.
+# An optional fourth value, true, shows the tile dimmed: a move not yet learned.
 # The icon is chosen by the action name: "Attack", "Spin", "Guard", "Dodge" or "Roll".
 
 const LANG := preload("res://scripts/lang.gd")
@@ -45,10 +46,13 @@ static func draw(canvas: CanvasItem, font: Font, hints: Array) -> void:
 		canvas.draw_rect(tag, Color(0.93, 0.9, 0.8))
 		canvas.draw_rect(tag, Color(0.1, 0.1, 0.16), false, 1.0)
 		canvas.draw_string(font, tag.position + Vector2(0, 12), key_text, HORIZONTAL_ALIGNMENT_CENTER, tag_width, 11, INK)
+		var locked: bool = hints[i].size() > 3 and hints[i][3]
+		if locked:
+			canvas.draw_colored_polygon(_tile(corner), Color(0.05, 0.06, 0.11, 0.68))
 		var title := LANG.t(action)
 		var title_at := Vector2(corner.x - 20.0, TOP + TILE + 18.0)
 		canvas.draw_string(font, title_at + Vector2(1, 1), title, HORIZONTAL_ALIGNMENT_CENTER, TILE + 40.0, 12, Color(0, 0, 0, 0.75))
-		canvas.draw_string(font, title_at, title, HORIZONTAL_ALIGNMENT_CENTER, TILE + 40.0, 12, GOLD if lit else IVORY)
+		canvas.draw_string(font, title_at, title, HORIZONTAL_ALIGNMENT_CENTER, TILE + 40.0, 12, GOLD if lit else Color(IVORY, 0.4 if locked else 1.0))
 
 # A square with clipped corners, like the dialogue box.
 static func _tile(corner: Vector2) -> PackedVector2Array:

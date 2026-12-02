@@ -107,8 +107,19 @@ func read(name: String) -> float:
 func write(name: String, value: float) -> void:
 	host.set(names[name], value)
 
+# The surface under her feet. Every arena is level ground.
+func ground_below() -> float:
+	return floor_y
+
 func grounded() -> bool:
-	return (host.player as Vector2).y >= floor_y - 0.1
+	return (host.player as Vector2).y >= ground_below() - 0.1
+
+# The same four tiles in every chapter; the guard is shown locked until the silk umbrella is hers.
+func key_hints() -> Array:
+	return [
+		["J", "Attack", read("attack_time") > 0.0 or heavy_time > 0.0], ["L", "Spin", spin_time > 0.0],
+		["K", "Guard", host.silk_guard.active(), not host.silk_guard.enabled], ["Shift", "Roll", read("dash_time") > 0.0],
+	]
 
 func playable() -> bool:
 	return str(host.phase) in PLAYABLE
@@ -141,7 +152,7 @@ func press(key: int) -> bool:
 	if key == KEY_J:
 		if plunging:
 			return true
-		if (host.player as Vector2).y < floor_y - 24.0 and playable():
+		if (host.player as Vector2).y < ground_below() - 24.0 and playable():
 			# In the air the umbrella turns point-down and she drops on it.
 			host.silk_guard.interrupt_close()
 			plunging = true
@@ -179,7 +190,7 @@ func physics(delta: float) -> void:
 	var at: Vector2 = host.player
 	var vy: float = host.vy
 	var was_airborne := airborne
-	airborne = at.y < floor_y - 0.1
+	airborne = not grounded()
 	var free: bool = playable() and not host.silk_guard.active()
 	# Letting go of jump on the way up cuts the rise short: a tap is a hop.
 	if airborne and not was_airborne and vy < 0.0 and jump_key_down:
@@ -190,7 +201,7 @@ func physics(delta: float) -> void:
 	if vy >= 0.0:
 		jump_cut_ready = false
 	# Holding jump while falling opens the umbrella and slows the fall.
-	gliding = at.y < floor_y - 6.0 and vy > 40.0 and not plunging and free and Input.is_physical_key_pressed(KEY_SPACE)
+	gliding = at.y < ground_below() - 6.0 and vy > 40.0 and not plunging and free and Input.is_physical_key_pressed(KEY_SPACE)
 	if gliding:
 		vy = minf(vy, GLIDE_FALL_SPEED)
 		glide_time += delta
@@ -356,7 +367,7 @@ func frame() -> Texture2D:
 		if glide_time < 0.1:
 			return moves["glide"][1 if glide_time < 0.05 else 2]
 		return moves["glide"][3 + int((glide_time - 0.1) * 8.0) % 5]
-	if at.y < floor_y - 0.1:
+	if not grounded():
 		if vy < -200.0:
 			return moves["jump"][2]
 		if vy < -60.0:

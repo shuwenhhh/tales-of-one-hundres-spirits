@@ -38,27 +38,27 @@ func run():
 				g.boss_state = state
 				g.begin_attack()
 				tick(0.25,fps)
-				check(g.resolve == 29,"%d fps dir %d state %s contact" % [fps,direction,state])
+				check(g.resolve == g.MAX_RESOLVE - 1,"%d fps dir %d state %s contact" % [fps,direction,state])
 				tick(0.12,fps)
-				check(g.resolve == 29,"one swing only once")
+				check(g.resolve == g.MAX_RESOLVE - 1,"one swing only once")
 		setup()
 		for i in 2:
 			g.begin_attack()
 			tick(0.55,fps)
-			check(g.resolve == 29-i,"two consecutive attacks connect before the boss escapes")
+			check(g.resolve == g.MAX_RESOLVE - 1-i,"two consecutive attacks connect before the boss escapes")
 		g.begin_attack()
 		tick(0.55,fps)
-		check(g.resolve == 28 and g.boss.y == g.FLOOR_Y,"boss avoids a stationary third swing while staying grounded")
+		check(g.resolve == g.MAX_RESOLVE - 2 and g.boss.y == g.FLOOR_Y,"boss avoids a stationary third swing while staying grounded")
 		setup()
 		g.boss.x = 450
 		g.begin_attack()
 		tick(0.3,fps)
-		check(g.resolve == 30 and g.hit_stop == 0,"behind is a miss")
+		check(g.resolve == g.MAX_RESOLVE and g.hit_stop == 0,"behind is a miss")
 		setup()
 		g.boss.x = 900
 		g.begin_attack()
 		tick(0.3,fps)
-		check(g.resolve == 30,"out of reach is a miss")
+		check(g.resolve == g.MAX_RESOLVE,"out of reach is a miss")
 		setup()
 		g.player.y = 362
 		g.boss = Vector2(650,245)
@@ -67,12 +67,12 @@ func run():
 		g.boss_state = "air_fire"
 		g.begin_attack(true)
 		tick(0.25,fps)
-		check(g.resolve == 29,"up attack at real jump apex reaches airborne cloak")
+		check(g.resolve == g.MAX_RESOLVE - 1,"up attack at real jump apex reaches airborne cloak")
 	setup()
 	g.equipped = false
 	g.begin_attack()
 	tick(0.3,60)
-	check(g.resolve == 30,"unequipped cannot hit")
+	check(g.resolve == g.MAX_RESOLVE,"unequipped cannot hit")
 	setup()
 	g.resolve = 2
 	for i in 2:

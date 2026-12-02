@@ -7,7 +7,8 @@ const RIGHT_EXIT_X := 925.0
 
 const FLOOR := 448.0
 const WALK_SPEED := 120.0
-const MAX_GRIEF := 30
+# Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
+const MAX_GRIEF := 12
 const SECOND_PHASE_HALF := MAX_GRIEF / 2
 const BOSS_BAR_WIDTH := 310.0
 const ARENA_LEFT := 48.0
@@ -151,7 +152,7 @@ const LEAP_NEW_HAND_OFFSETS := [Vector2(33, -78), Vector2(23, -48), Vector2(33, 
 var boss_whip_frames: Array[Texture2D] = []
 var boss_leap_new_frames: Array[Texture2D] = []
 var landing_time := 0.0
-const BOSS_TRAIL_STATES := ["leap_rise", "leap_dive", "backhop", "vault", "opening_retreat"]
+const BOSS_TRAIL_STATES := ["leap_rise", "leap_dive", "backhop", "vault", "opening_retreat", "hover_rise", "hover_fall", "sky_fall"]
 var battle_bgm = preload("res://scripts/bgm.gd").new()
 var hit_fx = preload("res://scripts/hit_spark.gd").new()
 var bloom = BLOOM.new()
@@ -234,6 +235,33 @@ var shown_facing := 1
 var was_walking := false
 var idle_clock := 0.0
 var move_mirror := false
+# The spirit's sky moves: a gust that throws Xiaoyu high, after which the spirit hovers out
+# of reach of a standing blow. A fall from the gust must be slowed with the open umbrella.
+const SKY_FIRST := 7.0
+const SKY_INTERVAL := 15.0
+const GUST_WINDUP := 0.85
+const GUST_HALF_WIDTH := 58.0
+const GUST_LAUNCH := 640.0
+const HARD_LANDING_SPEED := 300.0
+# Low enough that a jump brings her level with the spirit.
+const HOVER_HEIGHT := 92.0
+const HOVER_RISE := 0.55
+const HOVER_TIME := 5.5
+const HOVER_FALL := 0.45
+const HOVER_PETAL_EVERY := 0.4
+# She hovers on whichever side of the garden Xiaoyu is on.
+const HOVER_LEFT_X := 400.0
+const HOVER_RIGHT_X := 560.0
+const SKY_FALL_GRAVITY := 900.0
+const SKY_FALL_RECOVERY := 1.6
+var hover_x := HOVER_LEFT_X
+var sky_fall_speed := 0.0
+var blown := false
+var sky_clock := SKY_INTERVAL - SKY_FIRST
+var sky_ready := false
+var gust_x := 0.0
+var gust_blast := 0.0
+var hover_petal_clock := 0.0
 const ROLL_TIME := 0.34
 const ROLL_SPEED := 300.0
 const SPIN_TIME := 0.56
@@ -478,7 +506,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if spin_time > 0.0:
 		return
-	if key == KEY_L and spin_cooldown <= 0.0 and y >= FLOOR - 0.1 and dash_time <= 0.0 and not silk_guard.active() and phase in ["battle", "explore", "peace"]:
+	if key == KEY_L and spin_cooldown <= 0.0 and on_ground() and dash_time <= 0.0 and not silk_guard.active() and phase in ["battle", "explore", "peace"]:
 		silk_guard.interrupt_close()
 		spin_time = SPIN_TIME
 		spin_cooldown = SPIN_COOLDOWN
@@ -503,21 +531,21 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		start_lines(["Wisteria Spirit: Do the blossoms look lovely today?", "Xiaoyu: Very lovely.", "Wisteria Spirit: Good. Next time you come, I'll look up."], "peace")
 		return
 	if key == KEY_SPACE:
-		if y >= FLOOR - 0.1:
+		if on_ground():
 			start_jump()
 		else:
 			# Pressed just before landing: jump again the moment she touches down.
 			jump_buffer = INPUT_BUFFER
 	if key == KEY_SHIFT and dash_cooldown <= 0.0:
 		# On the ground she rolls: a little slower and longer than the air dash, untouchable throughout.
-		rolling = y >= FLOOR - 0.1
+		rolling = on_ground()
 		if hit_this_swing:
 			# A slash that has landed can be cut short by a roll.
 			attack_time = 0.0
 		dash_time = ROLL_TIME if rolling else 0.18
 		dash_cooldown = 0.9
 		invincible = maxf(invincible, ROLL_TIME if rolling else 0.25)
-	if key == KEY_J and y < FLOOR - 24.0 and not plunging and phase in ["battle", "explore", "peace"]:
+	if key == KEY_J and y < ground_below() - 24.0 and not plunging and phase in ["battle", "explore", "peace"]:
 		# In the air the umbrella turns point-down and she drops on it.
 		silk_guard.interrupt_close()
 		plunging = true
@@ -639,9 +667,9 @@ func _process(delta: float) -> void:
 			popups[i].age += delta
 			if popups[i].age >= POPUP_TIME:
 				popups.remove_at(i)
-		var moved: String = motion.advance(delta, Vector2(roundf(x), roundf(y)), facing, y < FLOOR - 0.1, dash_time > 0.0 and not rolling)
+		var moved: String = motion.advance(delta, Vector2(roundf(x), roundf(y)), facing, not on_ground(), dash_time > 0.0 and not rolling)
 		if moved != "":
-			cotton.dust(Vector2(x, FLOOR), -facing if moved == "dash" else 0.0)
+			cotton.dust(Vector2(x, y), -facing if moved == "dash" else 0.0)
 		animate_boss(delta)
 	juice.apply(self, reduce_shake)
 	if phase == "failed" and not frozen:
@@ -735,7 +763,7 @@ func _physics_process(delta: float) -> void:
 			jump_cut_ready = false
 		vy = minf(vy + PLAYER_GRAVITY * delta, PLAYER_FALL_SPEED)
 		# Holding jump while falling opens the umbrella and slows the fall.
-		gliding = y < FLOOR - 6.0 and vy > 40.0 and not plunging and knockback_time <= 0.0 and Input.is_physical_key_pressed(KEY_SPACE)
+		gliding = y < ground_below() - 6.0 and vy > 40.0 and not plunging and knockback_time <= 0.0 and Input.is_physical_key_pressed(KEY_SPACE)
 		if gliding:
 			vy = minf(vy, GLIDE_FALL_SPEED)
 			glide_time += delta
@@ -744,21 +772,29 @@ func _physics_process(delta: float) -> void:
 		if plunging:
 			vy = PLUNGE_SPEED
 			plunge_time += delta
-		y = minf(FLOOR, y + vy * delta)
-		if y >= FLOOR:
+		var surface := ground_below()
+		var fall_speed := vy
+		y += vy * delta
+		if vy >= 0.0 and y >= surface:
+			y = surface
 			vy = 0.0
-		if airborne and y >= FLOOR:
+		y = minf(y, FLOOR)
+		if airborne and y >= surface and vy == 0.0:
+			var came_down_hard: bool = blown and not gliding and fall_speed > HARD_LANDING_SPEED
+			blown = false
 			if plunging:
 				plunging = false
 				plunge_land = PLUNGE_LAND_TIME
-				cotton.dust(Vector2(x - 8.0, FLOOR), -1.0)
-				cotton.dust(Vector2(x + 8.0, FLOOR), 1.0)
+				cotton.dust(Vector2(x - 8.0, y), -1.0)
+				cotton.dust(Vector2(x + 8.0, y), 1.0)
 				motion.kick(Vector2(1.2, 0.82))
 				combat_sounds.play("umbrella_block")
+			elif came_down_hard:
+				hard_landing()
 			else:
 				land_time = LAND_TIME
 				motion.kick(Vector2(1.16, 0.84))
-		airborne = y < FLOOR - 0.1
+		airborne = not on_ground()
 		jump_buffer = maxf(0.0, jump_buffer - delta)
 		attack_buffer = maxf(0.0, attack_buffer - delta)
 		var free_to_act: bool = phase in ["battle", "explore", "peace"] and knockback_time <= 0.0 and spin_time <= 0.0 and heavy_time <= 0.0 and not silk_guard.active()
@@ -827,7 +863,7 @@ func _physics_process(delta: float) -> void:
 		combat_sounds.play("umbrella_swing")
 	var dash_active := dash_time > 0.0
 	dash_time = maxf(0.0, dash_time - delta)
-	if dash_time <= 0.0 or y < FLOOR - 0.1:
+	if dash_time <= 0.0 or not on_ground():
 		rolling = false
 	spin_time = maxf(0.0, spin_time - delta)
 	combo_timer = maxf(0.0, combo_timer - delta)
@@ -838,8 +874,13 @@ func _physics_process(delta: float) -> void:
 	spin_cooldown = maxf(0.0, spin_cooldown - delta)
 	dash_cooldown = maxf(0.0, dash_cooldown - delta)
 	invincible = maxf(0.0, invincible - delta)
-	walk.advance(x - previous_x, y >= FLOOR and attack_time <= 0.0 and dash_time <= 0.0 and spin_time <= 0.0)
+	walk.advance(x - previous_x, on_ground() and attack_time <= 0.0 and dash_time <= 0.0 and spin_time <= 0.0)
 	if phase == "battle" and battle_elapsed >= OPENING_GRACE:
+		sky_clock += delta
+		if sky_clock >= SKY_INTERVAL:
+			sky_clock = 0.0
+			sky_ready = true
+		gust_blast = maxf(0.0, gust_blast - delta)
 		# The plunging umbrella strikes whatever is under it, then she bounces clear.
 		if (plunging or plunge_land > PLUNGE_LAND_TIME - 0.05) and not plunge_hit and absf(x - boss_x) < PLUNGE_REACH and y > FLOOR + boss_air_y - 150.0:
 			plunge_hit = true
@@ -855,7 +896,7 @@ func _physics_process(delta: float) -> void:
 				return
 		# The heavy thrust reaches further and bites twice as deep.
 		var thrust_for := HEAVY_TIME - heavy_time
-		if heavy_time > 0.0 and not heavy_hit and thrust_for >= 0.06 and thrust_for <= 0.2 and (boss_x - x) * facing > 0.0 and absf(x - boss_x) < HEAVY_REACH and boss_air_y > -40.0:
+		if heavy_time > 0.0 and not heavy_hit and thrust_for >= 0.06 and thrust_for <= 0.2 and (boss_x - x) * facing > 0.0 and absf(x - boss_x) < HEAVY_REACH and (boss_air_y > -40.0 or level_with_boss()):
 			heavy_hit = true
 			if grief > 1:
 				grief -= 1
@@ -867,7 +908,7 @@ func _physics_process(delta: float) -> void:
 	if phase == "battle":
 		# The whirling canopy strikes once, on whichever side she stands.
 		var spun := SPIN_TIME - spin_time
-		if spin_time > 0.0 and not spin_hit and spun >= SPIN_HIT_FROM and spun <= SPIN_HIT_UNTIL and battle_elapsed >= OPENING_GRACE and absf(x - boss_x) < SPIN_REACH and boss_air_y > -60.0:
+		if spin_time > 0.0 and not spin_hit and spun >= SPIN_HIT_FROM and spun <= SPIN_HIT_UNTIL and battle_elapsed >= OPENING_GRACE and absf(x - boss_x) < SPIN_REACH and (boss_air_y > -60.0 or level_with_boss()):
 			spin_hit = true
 			apply_boss_hit()
 			if phase != "battle":
@@ -877,7 +918,7 @@ func _physics_process(delta: float) -> void:
 		# The second slash of the combo rises and the third steps in, so each reaches differently.
 		var slash_reach := 58.0 if attack_up else (FINISHER_REACH if combo_step == 2 else 85.0)
 		var slash_ceiling := -105.0 if attack_up or combo_step == 1 else -35.0
-		if attack_time > 0.09 and attack_time < 0.25 and not hit_this_swing and battle_elapsed >= OPENING_GRACE and (boss_x - x) * facing > 0 and absf(x - boss_x) < slash_reach and boss_air_y > slash_ceiling and y > FLOOR - 100.0:
+		if attack_time > 0.09 and attack_time < 0.25 and not hit_this_swing and battle_elapsed >= OPENING_GRACE and (boss_x - x) * facing > 0 and absf(x - boss_x) < slash_reach and ((boss_air_y > slash_ceiling and y > FLOOR - 100.0) or level_with_boss()):
 			apply_boss_hit()
 			if combo_step == 2 and not attack_up:
 				# The finisher lands heavier.
@@ -910,6 +951,7 @@ func _chapter_transition_failed(error: Error) -> void:
 
 func apply_boss_hit() -> void:
 	hit_this_swing = true
+	var from_sky: bool = boss_state in ["hover", "hover_rise", "hover_fall", "sky_fall"]
 	var armored: bool = branch_mode == "close" and is_instance_valid(current_vine) and current_vine.stage in [current_vine.Stage.WARNING, current_vine.Stage.EXTENDING, current_vine.Stage.HOLDING]
 	boss_held_hit_frame = current_boss_pose()
 	boss_held_hit_flash_frame = flash_frame_for_boss_pose(boss_held_hit_frame)
@@ -939,8 +981,17 @@ func apply_boss_hit() -> void:
 	bloom.burst(boss_spark_position, WISTERIA, 30 if final_blow else 12, 340.0, Vector2(facing, -0.5))
 	cotton.burst(boss_spark_position + Vector2(facing * 10.0, 0.0), 50.0 if final_blow else 30.0, WISTERIA_PUFF)
 	juice.punch(boss_spark_position, 1.4 if final_blow else 0.8, false)
-	if not armored:
+	if not armored and (not from_sky or grief <= 0):
 		boss_air_y = 0.0
+	if from_sky and grief > 0:
+		boss_state = "sky_fall"
+		boss_time = 0.0
+		sky_fall_speed = -150.0
+		boss_knockback_time = BOSS_HIT_KNOCKBACK_TIME
+		boss_knockback_velocity = BOSS_HIT_KNOCKBACK_SPEED * 0.5 * (1.0 if boss_x >= x else -1.0)
+		if grief == SECOND_PHASE_HALF - 1:
+			ultimate_pending = true
+		return
 	if grief <= 0:
 		clear_vines()
 		if not test_mode:
@@ -1054,6 +1105,16 @@ func boss_display_pose() -> Texture2D:
 		return boss_whip_frames[boss_whip_frame()]
 	if boss_state == "blossom_cast":
 		return boss_whip_frames[mini(int(boss_time / BLOSSOM_CAST_DURATION * 3.0), 2)]
+	if boss_state == "gust_cast":
+		return boss_whip_frames[mini(int(boss_time / GUST_WINDUP * 4.0), 3)]
+	if boss_state == "hover_rise":
+		return boss_leap_new_frames[2 if boss_time < HOVER_RISE * 0.4 else 3]
+	if boss_state == "hover":
+		return boss_leap_new_frames[4]
+	if boss_state == "hover_fall":
+		return boss_leap_new_frames[5]
+	if boss_state == "sky_fall":
+		return boss_reaction_frames[2] if boss_time < 0.25 else boss_reaction_frames[3]
 	if boss_state == "leap_rise":
 		return boss_leap_new_frames[2 if boss_time < leap_rise_duration * 0.35 else 3]
 	if boss_state == "leap_dive":
@@ -1296,7 +1357,15 @@ func update_boss(delta: float) -> void:
 		boss_facing = -1 if x < boss_x else 1
 		var cornered_left := boss_x < ARENA_LEFT + WALL_MARGIN and x > boss_x
 		var cornered_right := boss_x > ARENA_RIGHT - WALL_MARGIN and x < boss_x
-		if reaction_cooldown <= 0.0 and (cornered_left or cornered_right):
+		if sky_ready:
+			# She calls up a gust under Xiaoyu, then takes to the air herself.
+			sky_ready = false
+			boss_state = "gust_cast"
+			branch_mode = "gust"
+			boss_time = 0.0
+			gust_x = x
+			combat_sounds.play("silk_charge")
+		elif reaction_cooldown <= 0.0 and (cornered_left or cornered_right):
 			var landing := x + 80.0 if cornered_left else x - 80.0
 			start_boss_escape("vault", clampf(landing, ARENA_LEFT, ARENA_RIGHT))
 			reaction_cooldown = REACTION_COOLDOWN
@@ -1346,6 +1415,63 @@ func update_boss(delta: float) -> void:
 			boss_time = 0.0
 			open_window_time = 0.0
 			recovery_duration = BLOSSOM_CAST_RECOVERY
+	elif boss_state == "gust_cast":
+		if boss_time >= GUST_WINDUP:
+			combat_sounds.stop("silk_charge")
+			combat_sounds.play("petal_gust")
+			gust_blast = 0.45
+			bloom.burst(Vector2(gust_x, FLOOR - 20.0), WISTERIA, 40, 520.0, Vector2.UP)
+			if absf(x - gust_x) < GUST_HALF_WIDTH and y > FLOOR - 190.0:
+				# Caught in it: thrown high, and the way down is hers to manage.
+				vy = -GUST_LAUNCH
+				y -= 2.0
+				blown = true
+				plunging = false
+				spin_time = 0.0
+				heavy_time = 0.0
+				attack_time = 0.0
+				silk_guard.cancel()
+			boss_state = "hover_rise"
+			boss_time = 0.0
+			boss_takeoff_x = boss_x
+			hover_x = HOVER_LEFT_X if x < 480.0 else HOVER_RIGHT_X
+	elif boss_state == "hover_rise":
+		var lifted := clampf(boss_time / HOVER_RISE, 0.0, 1.0)
+		boss_air_y = -HOVER_HEIGHT * sin(lifted * PI * 0.5)
+		boss_x = lerpf(boss_takeoff_x, hover_x, lifted)
+		if lifted >= 1.0:
+			boss_state = "hover"
+			boss_time = 0.0
+			hover_petal_clock = 0.0
+	elif boss_state == "hover":
+		# Out of reach from the ground: she drifts above the high ledge and sheds blossoms.
+		boss_air_y = -HOVER_HEIGHT + sin(boss_time * 2.2) * 7.0
+		boss_facing = -1 if x < boss_x else 1
+		hover_petal_clock += delta
+		if hover_petal_clock >= HOVER_PETAL_EVERY:
+			hover_petal_clock = 0.0
+			spawn_tree_petal(0.0)
+		if boss_time >= HOVER_TIME:
+			boss_state = "hover_fall"
+			boss_time = 0.0
+	elif boss_state == "sky_fall":
+		# Struck out of the air: she drops, and lands winded.
+		sky_fall_speed += SKY_FALL_GRAVITY * delta
+		boss_air_y = minf(0.0, boss_air_y + sky_fall_speed * delta)
+		if boss_air_y >= 0.0:
+			boss_state = "recover"
+			boss_time = 0.0
+			open_window_time = SKY_FALL_RECOVERY
+			recovery_duration = open_window_time
+	elif boss_state == "hover_fall":
+		var sunk := clampf(boss_time / HOVER_FALL, 0.0, 1.0)
+		boss_air_y = -HOVER_HEIGHT * pow(1.0 - sunk, 2.0)
+		if sunk >= 1.0:
+			boss_air_y = 0.0
+			boss_state = "recover"
+			boss_time = 0.0
+			open_window_time = randf_range(OPEN_WINDOW_MIN, OPEN_WINDOW_MAX)
+			recovery_duration = open_window_time
 	elif boss_state in ["backhop", "vault"]:
 		var duration := BOSS_BACKHOP_DURATION if boss_state == "backhop" else BOSS_VAULT_DURATION
 		var escape := clampf(boss_time / duration, 0.0, 1.0)
@@ -1521,7 +1647,7 @@ func animate_boss(delta: float) -> void:
 					boss_motion.flick(Vector2(boss_facing * 45.0, 0.0))
 				"blossom_cast":
 					boss_motion.kick(Vector2(0.92, 1.1))
-			if was in ["leap_dive", "backhop", "vault", "opening_retreat"] and boss_state in ["recover", "rest"]:
+			if was in ["leap_dive", "backhop", "vault", "opening_retreat", "hover_fall", "sky_fall"] and boss_state in ["recover", "rest"]:
 				# Landing: crouch and flatten, then spring back up through dust and petals.
 				landing_time = LANDING_CROUCH_TIME
 				boss_motion.kick(Vector2(1.24, 0.78))
@@ -1558,6 +1684,36 @@ func animate_boss(delta: float) -> void:
 				goal = 0.035 if boss_is_walking else 0.0
 	boss_motion.lean_goal = goal
 	boss_motion.advance(delta, -boss_facing, foot, fighting and boss_state in BOSS_TRAIL_STATES)
+
+# The surface under her feet. The garden is level ground.
+func ground_below() -> float:
+	return FLOOR
+
+# True when her body and the spirit's are at the same height, on the ground or in the air.
+func level_with_boss() -> bool:
+	return absf((y - 40.0) - (FLOOR + boss_air_y - 75.0)) < 62.0
+
+func on_ground() -> bool:
+	return y >= ground_below() - 0.1
+
+# She came down from the gust without her umbrella open.
+func hard_landing() -> void:
+	motion.kick(Vector2(1.3, 0.7))
+	cotton.dust(Vector2(x - 10.0, y), -1.0)
+	cotton.dust(Vector2(x + 10.0, y), 1.0)
+	shake_time = HIT_SHAKE_DURATION
+	if invincible > 0.0 or phase != "battle":
+		return
+	hp -= 1
+	hurt_time = HURT_TIME
+	girl_flash = GIRL_HIT_FLASH
+	impact_pause = HIT_PAUSE
+	invincible = HURT_INVINCIBILITY
+	combat_sounds.play("silk_burst")
+	popups.append({"at": Vector2(x - 16.0, y - 78.0), "text": "-1 ●", "age": 0.0, "color": Color(1.0, 0.82, 0.45)})
+	if hp <= 0:
+		phase = "failed"
+		shots.clear()
 
 # One of Xiaoyu's drawn move frames, or null where her usual poses apply.
 # `from`..`to` are the frames of an eight-pose move that `progress` (0-1) runs through evenly.
@@ -1611,7 +1767,7 @@ func xiaoyu_move_frame() -> Texture2D:
 		if glide_time < 0.1:
 			return moves["glide"][1 if glide_time < 0.05 else 2]
 		return moves["glide"][3 + int((glide_time - 0.1) * 8.0) % 5]
-	if y < FLOOR - 0.1:
+	if not on_ground():
 		if vy < -200.0:
 			return moves["jump"][2]
 		if vy < -60.0:
@@ -1649,6 +1805,27 @@ func draw_move_effects(foot: Vector2) -> void:
 		MoveEffects.draw(self, "spin", foot, 1 if int(spun * 12.0) % 2 == 0 else -1, (spun - 0.1) / 0.5)
 	if plunge_land > 0.0:
 		MoveEffects.draw(self, "shock", foot, facing, 1.0 - plunge_land / PLUNGE_LAND_TIME)
+
+# The gust: a ring of petals gathers on the ground under her, then the column goes up.
+func draw_gust() -> void:
+	if phase != "battle":
+		return
+	if boss_state == "gust_cast":
+		var gathered := clampf(boss_time / GUST_WINDUP, 0.0, 1.0)
+		draw_set_transform(Vector2(roundf(gust_x), FLOOR + 1.0), 0.0, Vector2(1.0, 0.26))
+		draw_arc(Vector2.ZERO, GUST_HALF_WIDTH, 0.0, TAU, 36, Color(0.9, 0.8, 1.0, 0.25 + 0.5 * gathered), 3.0)
+		draw_arc(Vector2.ZERO, GUST_HALF_WIDTH * (1.0 - gathered * 0.6), flower_bob * 6.0, flower_bob * 6.0 + 4.0, 20, Color(1.0, 0.95, 1.0, 0.7), 2.0)
+		draw_set_transform(Vector2.ZERO)
+		for petal in 7:
+			var turn := flower_bob * (5.0 + gathered * 6.0) + petal * TAU / 7.0
+			var lift := fmod(flower_bob * 60.0 + petal * 23.0, 70.0) * gathered
+			draw_rect(Rect2(roundf(gust_x + cos(turn) * GUST_HALF_WIDTH * 0.8), roundf(FLOOR - 4.0 - lift + sin(turn) * 5.0), 3.0, 3.0), Color("d9c2f0"))
+	if gust_blast > 0.0:
+		var fade := gust_blast / 0.45
+		for streak in 9:
+			var offset := (streak - 4) * GUST_HALF_WIDTH / 4.5
+			var rise := (1.0 - fade) * 260.0 + streak * 13.0
+			draw_line(Vector2(gust_x + offset, FLOOR - rise), Vector2(gust_x + offset * 0.8, FLOOR - rise - 70.0), Color(0.93, 0.85, 1.0, 0.75 * fade), 2.0)
 
 func draw_boss(canvas: CanvasItem) -> void:
 	if boss_drawing.is_empty():
@@ -1738,6 +1915,7 @@ func _draw() -> void:
 		weather.draw(self)
 	if inventory.opened:
 		return
+	draw_gust()
 	var calm_pose := phase in ["explore", "dialogue", "settling", "peace", "leaving"]
 	var pose_tex: Texture2D = boss_display_pose()
 	if calm_pose:
@@ -1788,12 +1966,12 @@ func _draw() -> void:
 			var radius := (30.0 - ring * 11.0) * (1.0 - calm)
 			if radius > 1.0:
 				draw_arc(Vector2(774, 388), radius, 0.0, TAU, 28, Color(0.87, 0.92, 1.0, 0.55 * (1.0 - calm)), 1.0)
-	var pose := 3 if y < FLOOR or dash_time > 0 else (4 if attack_time > 0 else 0)
+	var pose := 3 if not on_ground() or dash_time > 0 else (4 if attack_time > 0 else 0)
 	if silk_guard.active():
 		pose = 4
 	var tex := girl[pose]
 	var foot := Vector2(roundf(x), roundf(y))
-	walk.draw_shadow(self, foot, FLOOR)
+	walk.draw_shadow(self, foot, ground_below())
 	for ghost in motion.ghosts:
 		# Fading afterimages trail behind a dash.
 		var ghost_size := girl[3].get_size()
@@ -1848,6 +2026,8 @@ func _draw() -> void:
 		label("Wisteria Spirit's Grief", Vector2(430, 34), 16)
 		draw_rect(Rect2(350, 44, BOSS_BAR_WIDTH, 8), Color("384055"))
 		draw_rect(Rect2(350, 44, BOSS_BAR_WIDTH * grief / MAX_GRIEF, 8), Color("d89bb8"))
+	if blown and vy > 0.0 and not gliding and phase == "battle":
+		label("Hold Space: open the umbrella!", Vector2(clampf(x - 105.0, 20.0, 740.0), y - 96.0), 16, Color("ffe7bb"))
 	if phase == "failed":
 		label("Petals cover the path... Press R to retry", Vector2(270, 270), 22)
 	if phase == "peace":

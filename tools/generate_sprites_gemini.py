@@ -369,6 +369,22 @@ EFFECTS = (
 )
 
 
+FOX_REFERENCE = [ROOT / "assets/chapter3/backgrounds/moon_bamboo_wedding_pixel_v1.png"]
+FOX_FLAMES = (
+    "Sprite sheet of a magical fire effect for a 2D pixel-art action game. The input image is the "
+    "stage it appears in, a bamboo grove at night: match its pixel-art technique and pixel size. "
+    "Exactly FOUR frames in a grid of two columns by two rows of equal cells: four consecutive "
+    "animation frames of ONE tall, roaring pillar of spirit fire, 'foxfire', standing on the "
+    "ground. Each frame fills most of its cell's height, is about half as wide as it is tall, has "
+    "a wide flat base at the bottom of the cell and licks up into several curling tongues with "
+    "small detached embers above them; the tongues are in different positions in each frame so "
+    "the four frames loop as a flickering blaze. Colours: a white-hot core, then bright lilac, "
+    "then vivid violet, then deep indigo at the edges, in crisp pixel clusters with hard-edged "
+    "shade steps. Dramatic, fierce and beautiful. Background: pure flat BLACK #000000 everywhere; "
+    "no ground, no characters, no smoke, no soft glow, no lines between cells, no text."
+)
+
+
 def api_key() -> str:
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     env_file = ROOT / ".env"
@@ -445,7 +461,7 @@ def main() -> None:
     parser.add_argument("sheets", nargs="*", help="sheets to generate (default: all): " + ", ".join(list(SHEETS) + list(GIRL_SHEETS)))
     args = parser.parse_args()
     wisteria = args.wisteria
-    unknown = [name for name in args.sheets if name not in SHEETS and name not in GIRL_SHEETS and name != "effects"]
+    unknown = [name for name in args.sheets if name not in SHEETS and name not in GIRL_SHEETS and name not in ("effects", "fox_flames")]
     if unknown:
         parser.error("unknown sheet: " + ", ".join(unknown))
     key = api_key()
@@ -453,6 +469,9 @@ def main() -> None:
         print("Generating", name, "...", flush=True)
         if name == "effects":
             generate_effects(key)
+            continue
+        if name == "fox_flames":
+            save(ROOT / "assets/effects/foxfire", "flames_source", generate(FOX_FLAMES, "1:1", key, FOX_REFERENCE))
             continue
         if name in GIRL_SHEETS and not (name in SHEETS and wisteria):
             generate_girl(name, key)

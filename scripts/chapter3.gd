@@ -23,7 +23,8 @@ const BOSS_X := 700.0
 const BOSS_MIN_X := 110.0
 const BOSS_MAX_X := 850.0
 const BODY_GAP := 43.0
-const MAX_BOSS_HP := 8
+# Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
+const MAX_BOSS_HP := 15
 const MAX_PLAYER_HP := 6
 const WINDUP := 0.4
 const FAN_SPEED := 260.0
@@ -42,6 +43,7 @@ var walk = preload("res://scripts/hero_walk.gd").new()
 var silk_guard = preload("res://scripts/silk_guard.gd").new()
 # Her drawn moves and the new ones (roll, spin, plunge, heavy thrust, glide), shared by the chapters.
 var hero_moves = preload("res://scripts/xiaoyu_moves.gd").new()
+const KeyHints := preload("res://scripts/key_hints.gd")
 var inventory = preload("res://scripts/inventory_panel.gd").new()
 var combat_sounds = preload("res://scripts/combat_sounds.gd").new()
 var dialogue_box = preload("res://scripts/dialogue_box.gd").new()
@@ -78,6 +80,21 @@ var boss_walk_clock := 0.0
 var boss_last_motion := 0.0
 var hug_time := 0.0
 var forced_fan := false
+# The sweep: every so often the fox sends a wave of foxfire rolling along the ground both
+# ways from where he stands, to both walls. It is waist high: jump it, or roll through it.
+const FLAMES := [preload("res://assets/effects/foxfire/flame_0.png"), preload("res://assets/effects/foxfire/flame_1.png"), preload("res://assets/effects/foxfire/flame_2.png"), preload("res://assets/effects/foxfire/flame_3.png")]
+const SWEEP_FIRST := 6.0
+const SWEEP_INTERVAL := 11.0
+const SWEEP_WARNING := 1.1
+const SWEEP_SPEED := 340.0
+const SWEEP_HEIGHT := 46.0
+const SWEEP_HALF_WIDTH := 18.0
+const SWEEP_FLAME_SIZE := 0.5
+var sweep_clock := SWEEP_INTERVAL - SWEEP_FIRST
+var sweep_ready := false
+var sweep_origin := 0.0
+var sweep_travel := 0.0
+var sweep_hit := false
 var dash_start := 0.0
 var dash_target := 0.0
 var dash_direction := 1
@@ -188,7 +205,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key in [KEY_SPACE, KEY_SHIFT]:
 		silk_guard.interrupt_close()
-	if key == KEY_SPACE and player.y >= FLOOR - 0.1:
+	if key == KEY_SPACE and hero_moves.grounded():
 		vy = -355.0
 	if key == KEY_SHIFT and dash_cooldown <= 0.0:
 		dash_time = 0.18
@@ -345,7 +362,13 @@ func _physics_process(delta: float) -> void:
 	hero_moves.physics(delta)
 	boss_flash = maxf(0.0, boss_flash - delta)
 	player_flash = maxf(0.0, player_flash - delta)
-	walk.advance(player.x - old_x, player.y >= FLOOR and attack_time <= 0.0 and dash_time <= 0.0 and phase in ["explore", "battle", "peace"])
+	if phase == "battle":
+		# Kept here, outside the attack logic, so the fox's usual pattern is untouched.
+		sweep_clock += delta
+		if sweep_clock >= SWEEP_INTERVAL:
+			sweep_clock = 0.0
+			sweep_ready = true
+	walk.advance(player.x - old_x, hero_moves.grounded() and attack_time <= 0.0 and dash_time <= 0.0 and phase in ["explore", "battle", "peace"])
 	if phase == "battle":
 		_update_attacks(delta)
 		# The spin, the plunge and the heavy thrust land through the same door as her slash.
@@ -395,6 +418,11 @@ func _set_boss_state(state: String) -> void:
 		boss_flash = 0.0
 
 func _start_next_attack() -> void:
+	if sweep_ready:
+		# A wave of foxfire across the whole floor, both ways: jump it or roll through.
+		sweep_ready = false
+		_set_boss_state("sweep_windup")
+		return
 	if forced_fan:
 		forced_fan = false
 		_set_boss_state("fan_windup")
@@ -512,6 +540,23 @@ func _update_attacks(delta: float) -> void:
 		"fan_wait":
 			boss_x = clampf(fan_anchor + sin(boss_timer * 2.2) * 18.0, BOSS_MIN_X, BOSS_MAX_X)
 			if foxfires.is_empty():
+				_set_boss_state("recover")
+		"sweep_windup":
+			if boss_timer >= SWEEP_WARNING:
+				sweep_origin = boss_x
+				sweep_travel = 30.0
+				sweep_hit = false
+				combat_sounds.play("silk_burst")
+				_set_boss_state("sweep")
+		"sweep":
+			sweep_travel += SWEEP_SPEED * delta
+			# Two crests, one each way. Feet above the flames clear them.
+			for side: float in [-1.0, 1.0]:
+				var crest := sweep_origin + side * sweep_travel
+				if not sweep_hit and absf(player.x - crest) < SWEEP_HALF_WIDTH and player.y > FLOOR - SWEEP_HEIGHT:
+					sweep_hit = invincible <= 0.0
+					_damage_player(Vector2(crest, FLOOR - 20.0), true)
+			if sweep_origin - sweep_travel < 20.0 and sweep_origin + sweep_travel > 940.0:
 				_set_boss_state("recover")
 		"ground_windup":
 			if boss_timer >= GROUND_WARNING:
@@ -635,10 +680,10 @@ func _hit_boss(amount: int, contact := Vector2.INF) -> void:
 		boss_visible = true
 		_start_ending()
 
-func _damage_player(source: Vector2 = Vector2(INF, INF)) -> void:
+func _damage_player(source: Vector2 = Vector2(INF, INF), unblockable := false) -> void:
 	if phase != "battle" or invincible > 0.0:
 		return
-	if silk_guard.blocks_body(player, Vector2(boss_x, FLOOR - 50) if is_inf(source.x) else source):
+	if not unblockable and silk_guard.blocks_body(player, Vector2(boss_x, FLOOR - 50) if is_inf(source.x) else source):
 		silk_guard.deflect()
 		combat_sounds.play("umbrella_hit")
 		if silk_guard.claim_counter():
@@ -666,6 +711,43 @@ func _trigger_impact(at: Vector2) -> void:
 	hit_stop = 0.065
 	shake_time = 0.18
 	combat_sounds.play("umbrella_hit")
+
+# One drawn flame standing on the floor at `x`.
+func _flame(x: float, frame: int, size: float, tint: Color, flipped: bool) -> void:
+	var texture: Texture2D = FLAMES[posmod(frame, FLAMES.size())]
+	var extent := texture.get_size()
+	draw_set_transform(Vector2(roundf(x), FLOOR + 3.0), 0.0, Vector2(-size if flipped else size, size))
+	draw_texture_rect(texture, Rect2(-extent.x / 2.0, -extent.y, extent.x, extent.y), false, tint)
+	draw_set_transform(Vector2.ZERO)
+
+# The sweep: small flames kindle along the whole floor, then two waves of foxfire roll out
+# from the fox, each trailing a wake of dying flames.
+func _draw_sweep() -> void:
+	if phase != "battle":
+		return
+	var tick := int(feedback_clock * 12.0)
+	if boss_attack == "sweep_windup":
+		var warned := clampf(boss_timer / SWEEP_WARNING, 0.0, 1.0)
+		for side: float in [-1.0, 1.0]:
+			var to := 940.0 if side > 0.0 else 20.0
+			var reach := absf(to - boss_x) * warned
+			draw_line(Vector2(boss_x, FLOOR - 1.0), Vector2(boss_x + side * reach, FLOOR - 1.0), Color(FIRE_VIOLET, 0.6), 3.0)
+			for i in int(reach / 46.0):
+				_flame(boss_x + side * (30.0 + i * 46.0), tick + i * 3, 0.1 + 0.1 * warned, Color(1, 1, 1, 0.85), i % 2 == 0)
+		_label("Jump the flames!", Vector2(400, 122), 18, Color("ffe7bb"))
+	elif boss_attack == "sweep":
+		for side: float in [-1.0, 1.0]:
+			var crest := sweep_origin + side * sweep_travel
+			if crest < 0.0 or crest > 960.0:
+				continue
+			# The wake first, so the crest is drawn over it.
+			for i in range(5, 0, -1):
+				if sweep_travel - i * 22.0 < 30.0:
+					continue
+				_flame(crest - side * i * 22.0, tick + i * 2, SWEEP_FLAME_SIZE * (0.85 - i * 0.12), Color(1, 1, 1, 0.9 - i * 0.15), i % 2 == 0)
+			_flame(crest, tick, SWEEP_FLAME_SIZE, Color.WHITE, side > 0.0)
+			# Light on the stones under the crest.
+			draw_rect(Rect2(crest - 30.0, FLOOR, 60.0, 4.0), Color(FIRE_LILAC, 0.55))
 
 func _purple_fire(at: Vector2, direction: float, scale := 1.0) -> void:
 	# The extracted orb points left; mirror it when flying to the right.
@@ -698,6 +780,10 @@ func _boss_texture() -> Texture2D:
 		return BOSS_BREATH[2 if boss_timer < FAN_SHOT_GAP else 3]
 	if boss_attack == "fan_wait":
 		return BOSS_BREATH[4 if boss_timer < 0.35 else 5]
+	if boss_attack == "sweep_windup":
+		return BOSS_BREATH[0 if boss_timer < SWEEP_WARNING * 0.5 else 1]
+	if boss_attack == "sweep":
+		return BOSS_BREATH[3]
 	if boss_attack == "ground_windup":
 		return BOSS_BREATH[5 if boss_timer < 0.3 else 0]
 	if boss_attack == "ground_burn":
@@ -712,6 +798,7 @@ func _draw() -> void:
 	weather.draw(self)
 	if inventory.opened:
 		return
+	_draw_sweep()
 	if boss_attack == "teleport_vanish":
 		for i in 12:
 			var angle := i * TAU / 12.0
@@ -772,13 +859,13 @@ func _draw() -> void:
 		_purple_fire(fire["pos"], signf((fire["velocity"] as Vector2).x), 2.8 if fire.get("wave", false) else 2.0)
 		if bool(fire["reflected"]):
 			draw_circle(fire["pos"] + Vector2(-8, -7), 2.5, FIRE_LILAC)
-	var pose := 3 if player.y < FLOOR or dash_time > 0.0 else (4 if attack_time > 0.0 else 0)
+	var pose := 3 if not hero_moves.grounded() or dash_time > 0.0 else (4 if attack_time > 0.0 else 0)
 	if silk_guard.active():
 		pose = 4
 	var texture := girl[pose]
 	if turn_time >= 0.0:
 		texture = turn_frames[mini(3, int(turn_time * 4.0))]
-	walk.draw_shadow(self, player, FLOOR)
+	walk.draw_shadow(self, player, hero_moves.ground_below())
 	# One of her drawn moves, body and umbrella together; otherwise her usual pose below.
 	var moved: bool = turn_time < 0.0 and hero_moves.draw(self, player, player_flash > 0.0)
 	if player_flash > 0.0 or invincible <= 0.0 or int(invincible * 12.0) % 2 == 0:
@@ -798,6 +885,8 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 	silk_guard.draw(self, player)
 	hero_moves.draw_effects(self, player)
+	if phase == "battle":
+		KeyHints.draw(self, FONT, hero_moves.key_hints())
 	if hit_feedback > 0.0:
 		var t := 1.0 - hit_feedback / 0.35
 		if t < 0.22:

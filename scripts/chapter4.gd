@@ -8,7 +8,8 @@ const LANG := preload("res://scripts/lang.gd")
 const FLOOR := 438.0
 const WALK_SPEED := 120.0
 const BOSS_X := 828.0
-const MAX_BOSS_HP := 8
+# Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
+const MAX_BOSS_HP := 18
 const MAX_PLAYER_HP := 6
 const FIRE_RED := Color("d94132")
 var girl: Array[Texture2D] = []
@@ -17,6 +18,7 @@ var walk = preload("res://scripts/hero_walk.gd").new()
 var silk_guard = preload("res://scripts/silk_guard.gd").new()
 # Her drawn moves and the new ones (roll, spin, plunge, heavy thrust, glide), shared by the chapters.
 var hero_moves = preload("res://scripts/xiaoyu_moves.gd").new()
+const KeyHints := preload("res://scripts/key_hints.gd")
 var inventory = preload("res://scripts/inventory_panel.gd").new()
 var combat_sounds = preload("res://scripts/combat_sounds.gd").new()
 var dialogue_box = preload("res://scripts/dialogue_box.gd").new()
@@ -139,7 +141,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key in [KEY_SPACE, KEY_SHIFT]:
 		silk_guard.interrupt_close()
-	if key == KEY_SPACE and player.y >= FLOOR - 0.1:
+	if key == KEY_SPACE and hero_moves.grounded():
 		vy = -355.0
 	if key == KEY_SHIFT and dash_cooldown <= 0.0:
 		dash_time = 0.18
@@ -301,7 +303,7 @@ func _physics_process(delta: float) -> void:
 	hero_moves.physics(delta)
 	boss_flash = maxf(0.0, boss_flash - delta)
 	player_flash = maxf(0.0, player_flash - delta)
-	walk.advance(player.x - old_x, player.y >= FLOOR and attack_time <= 0.0 and dash_time <= 0.0 and phase in ["explore", "battle", "peace"])
+	walk.advance(player.x - old_x, hero_moves.grounded() and attack_time <= 0.0 and dash_time <= 0.0 and phase in ["explore", "battle", "peace"])
 	if phase == "battle":
 		_update_attacks(delta)
 		# The spin, the plunge and the heavy thrust land through the same door as her slash.
@@ -435,11 +437,11 @@ func _draw() -> void:
 		var candy := center + Vector2(-31, 4)
 		draw_line(candy, candy + Vector2(-5, 13), Color.IVORY, 2)
 		draw_circle(candy, 6, Color.HOT_PINK)
-	var pose := 3 if player.y < FLOOR or dash_time > 0.0 else (4 if attack_time > 0.0 else 0)
+	var pose := 3 if not hero_moves.grounded() or dash_time > 0.0 else (4 if attack_time > 0.0 else 0)
 	if silk_guard.active():
 		pose = 4
 	var texture := girl[pose]
-	walk.draw_shadow(self, player, FLOOR)
+	walk.draw_shadow(self, player, hero_moves.ground_below())
 	# One of her drawn moves, body and umbrella together; otherwise her usual pose below.
 	var moved: bool = hero_moves.draw(self, player, player_flash > 0.0)
 	if player_flash > 0.0 or invincible <= 0.0 or int(invincible * 12.0) % 2 == 0:
@@ -458,6 +460,8 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 	silk_guard.draw(self, player)
 	hero_moves.draw_effects(self, player)
+	if phase == "battle":
+		KeyHints.draw(self, FONT, hero_moves.key_hints())
 	if hit_feedback > 0.0:
 		var t := 1.0 - hit_feedback / 0.35
 		if t < 0.22:

@@ -6,6 +6,8 @@ const TEXT := {
 	# Main menu
 	"Begin Story": "开始故事",
 	"Spin": "旋伞",
+	"Jump the flames!": "跳过火浪！",
+	"Hold Space: open the umbrella!": "按住空格：撑伞！",
 	"Perfect!": "完美防御！",
 	"Roll": "翻滚",
 	"Continue Journey": "继续旅程",

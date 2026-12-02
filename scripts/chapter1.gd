@@ -7,7 +7,8 @@ const SILK_LESSON := "[silk_guard_lesson]"
 const FLOOR_Y = 429.0
 const WALK_SPEED := 120.0
 const SAVE_PATH = "user://chapter1_memory.cfg"
-const MAX_RESOLVE = 30
+# Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
+const MAX_RESOLVE = 8
 const NEXT_CHAPTER := "res://chapter2.tscn"
 const RIGHT_EXIT_X := 925.0
 const BODY_GAP := 84.0
@@ -1166,10 +1167,7 @@ func _draw():
 	words("[1] Umbrella: On" if equipped else "[1] Umbrella: Off", Vector2(770, 40))
 	words(LANG.t("[M] Memories") + "  " + ("1 / 1" if memory else "0 / 1"), Vector2(770, 65))
 	if phase == "battle":
-		var hints := [["J", "Attack", attack > 0.0], ["Shift", "Dodge", dash > 0.0]]
-		if silk_guard.enabled:
-			hints.insert(1, ["K", "Guard", silk_guard.active()])
-		KeyHints.draw(self, font, hints)
+		KeyHints.draw(self, font, hero_moves.key_hints())
 		words("Grandmother's Grief", Vector2(420, 34), 16)
 		draw_rect(Rect2(350, 44, 260, 8), Color("273145"))
 		draw_rect(Rect2(350, 44, 260 * maxf(0, resolve) / MAX_RESOLVE, 8), Color("bfbbc8"))

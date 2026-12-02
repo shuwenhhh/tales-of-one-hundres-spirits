@@ -19,9 +19,9 @@ func run():
 	game.boss_state = "recover"
 	game.begin_attack()
 	ticks(3)
-	check(game.resolve == 30 and game.thrust_extension() == 0, "anticipation does not hit")
+	check(game.resolve == game.MAX_RESOLVE and game.thrust_extension() == 0, "anticipation does not hit")
 	ticks(3)
-	check(game.resolve == 29 and game.hit_stop > 0, "fast thrust triggers one impact")
+	check(game.resolve == game.MAX_RESOLVE - 1 and game.hit_stop > 0, "fast thrust triggers one impact")
 	check(game.hit_feedback > 0, "normal combat still displays its impact splash")
 	check(game.hit_audio.playing and game.swing_played, "swing and impact audio triggered")
 	var before: float = game.boss_time
@@ -40,7 +40,7 @@ func run():
 	ticks(40)
 	check(game.recoil == 0 and game.shake_time == 0, "feedback returns to rest")
 	check(game.hit_feedback == 0, "ordinary hit splash expires after the attack")
-	check(game.resolve == 28, "two distinct buffered swings each damage once")
+	check(game.resolve == game.MAX_RESOLVE - 2, "two distinct buffered swings each damage once")
 	game.phase = "explore"
 	game.attack_cd = 0
 	game.begin_attack()
