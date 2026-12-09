@@ -1,7 +1,6 @@
 extends Node2D
 
 const JOURNEY := preload("res://scripts/journey_state.gd")
-const BACKGROUND := preload("res://assets/chapter4/rain_market.png")
 const FONT := preload("res://assets/chapter1/chinese.ttc")
 const LANG := preload("res://scripts/lang.gd")
 
@@ -19,6 +18,7 @@ var silk_guard = preload("res://scripts/silk_guard.gd").new()
 # Her drawn moves and the new ones (roll, spin, plunge, heavy thrust, glide), shared by the chapters.
 var hero_moves = preload("res://scripts/xiaoyu_moves.gd").new()
 const KeyHints := preload("res://scripts/key_hints.gd")
+const SceneLayers := preload("res://scripts/scene_layers.gd")
 var inventory = preload("res://scripts/inventory_panel.gd").new()
 var combat_sounds = preload("res://scripts/combat_sounds.gd").new()
 var dialogue_box = preload("res://scripts/dialogue_box.gd").new()
@@ -74,12 +74,7 @@ func _ready() -> void:
 		JOURNEY.apply_preferences()
 		reduce_shake = bool(JOURNEY.preferences().get_value("settings", "reduce_shake", false))
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var backdrop := Sprite2D.new()
-	backdrop.texture = BACKGROUND
-	backdrop.centered = false
-	backdrop.scale = Vector2(960.0 / BACKGROUND.get_width(), 540.0 / BACKGROUND.get_height())
-	backdrop.z_index = -1
-	backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var backdrop := SceneLayers.backdrop(4)
 	add_child(backdrop)
 	for i in 6:
 		girl.append(load("res://assets/chapter1/pixel/girl/pose_%d.png" % i))
@@ -417,6 +412,7 @@ func _draw() -> void:
 	weather.draw(self)
 	if inventory.opened:
 		return
+	SceneLayers.draw_air(self, 4)
 
 	var sprite: Texture2D = FACES[mood]
 	if phase == "battle" and stage == "active" and mood != 1:

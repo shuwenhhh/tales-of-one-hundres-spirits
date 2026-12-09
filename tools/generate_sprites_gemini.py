@@ -74,25 +74,33 @@ SHEETS = {
     # reaction and walk sheets, to replace the six cast and four leap frames.
     "whip": ("16:9", IDENTITY % ("EIGHT", "four", "two") + (
         "Do not redesign her: copy her face, hair, flowers and costume from the input images "
-        "exactly, and keep her facing LEFT with her nose toward the left edge in every cell. "
-        "These are the eight key poses of her one-handed overhead whip strike toward the left, "
-        "drawn with energy: clear anticipation, a fully stretched extreme, and follow-through, "
-        "her wide sleeve and hair always trailing behind the arm. Her feet stay planted with only "
-        "a weight shift. Only the hand holding the short green grip moves; the other hand stays "
-        "at her hip. Poses in reading order. "
-        "1: combat ready stance, grip hand forward at waist height. "
-        "2: the grip hand drawn back to her shoulder, elbow pointing behind her, body twisting "
-        "away, weight on the back foot. "
-        "3: the peak of the windup: arm raised high above and slightly behind her head, wrist "
-        "cocked, back arched, sleeve fallen down the forearm. "
-        "4: the strike begins: arm whipping forward over her head, elbow leading, sleeve "
-        "streaming behind. "
-        "5: arm sweeping down and forward, pointing up and to the left at 45 degrees, body "
-        "starting to lean in. "
-        "6: full extension: arm straight out to the left at shoulder height, body leaning far "
-        "forward over the front foot, sleeve and hair trailing behind to the right. "
-        "7: follow-through: arm dropping below the shoulder, sleeve swinging forward past it. "
-        "8: settling back toward the ready stance, sleeve and hem still swinging."
+        "exactly, and keep her facing LEFT with her nose toward the left edge unless a pose says "
+        "otherwise. These are the eight key poses of a strike performed as classical Chinese "
+        "dance, in the manner of a water-sleeve (shuixiu) dance: every pose is a graceful, "
+        "flowing, balanced dance position with long curved lines through the whole body, soft "
+        "rounded arms, fingers in an elegant orchid shape, the head tilted and the waist turned; "
+        "never stiff, never a plain throwing motion. Her long wide sleeves are her brush: they "
+        "trail and float in sweeping arcs that follow the hands. The near hand holds the short "
+        "green grip. Poses in reading order. "
+        "1: poised opening stance: weight on the back foot, front foot pointed, the grip hand "
+        "curved low in front of her waist, the other hand raised in a soft arc beside her head, "
+        "eyes lowered. "
+        "2: gathering: she draws both arms in across her body and turns her waist away to the "
+        "right, knees softly bent, sleeves wrapping around her. "
+        "3: turning: a half turn on the spot so her back is to the viewer, head looking over her "
+        "shoulder to the left, both sleeves swirling round her in a circle, skirt flaring. "
+        "4: rising: coming out of the turn up onto her toes, the grip arm sweeping up overhead in "
+        "a high round arc, sleeve streaming up behind it, body arched in a crescent, the other "
+        "arm extended low behind for balance. "
+        "5: the cast: the grip arm unfurling forward and down to the left like a ribbon being "
+        "thrown, sleeve rippling along it, body leaning after it, back foot lifting. "
+        "6: full extension: one long line from her back foot, raised and extended behind her, "
+        "through her body to the grip hand reaching far to the left at shoulder height, the other "
+        "arm stretched back and up, sleeves and hair streaming. "
+        "7: follow-through: she sinks softly onto the front knee, the grip hand floating down, "
+        "the sleeve settling in a slow curl, head bowed toward it. "
+        "8: closing: rising back toward the opening stance with a small sway, sleeves and hem "
+        "still drifting."
     )),
     "leap": ("16:9", IDENTITY % ("EIGHT", "four", "two") + (
         "Do not redesign her: copy her face, hair, flowers and costume from the input images "
@@ -385,6 +393,67 @@ FOX_FLAMES = (
 )
 
 
+# Depth for the four fights: each chapter's background, plus what belongs close to the
+# camera in front of it and what drifts in the air of it.
+SCENES = {
+    1: (ROOT / "assets/chapter1/backgrounds/rain_town_pixel_v1.png",
+        "a gnarled pine bough with needle clusters reaching in from the upper right corner, a rope with two small paper charms and a tassel hanging from the top edge at the right, weathered roof-tile eaves in the upper left corner kept thin, tall wet grass and a mossy boundary stone in the lower left corner, reeds in the lower right corner",
+        "cold rain mist in pale grey-violet, and about twenty tiny warm lantern-orange motes"),
+    2: (ROOT / "assets/chapter2/wisteria/garden.png",
+        "long hanging racemes of wisteria blossom and vine tendrils trailing down from the top edge at the right half and the upper right corner, a twisted wisteria trunk and leaves along the right edge, a few leaves only in the upper left corner, ferns and garden stones in the lower left corner, hanging vine tips in the lower right corner",
+        "moonlit garden mist in pale lilac, and about twenty-five tiny drifting wisteria petals in light purple and white"),
+    3: (ROOT / "assets/chapter3/backgrounds/moon_bamboo_wedding_pixel_v1.png",
+        "thick bamboo stalks with their joints up the right edge and one up the left edge, sprays of bamboo leaves hanging in from the upper right corner and a smaller spray from the upper left corner, a red silk wedding ribbon tied round one stalk, broad dark leaves and a stone in the lower left corner, bamboo shoots in the lower right corner",
+        "night mist in deep blue with a faint violet tint, and about twenty tiny foxfire wisps in violet and pale blue"),
+    4: (ROOT / "assets/chapter4/rain_market.png",
+        "the scalloped edge of a dark red cloth awning along the top edge at the right half, a string of three small round paper lanterns sagging from the upper right corner, a wooden shop post up the right edge, a thin strip of roof eave in the upper left corner, a stack of crates and a clay jar in the lower left corner, a basket in the lower right corner",
+        "rainy night haze in dusky blue-violet, and about twenty tiny warm lantern-gold motes and a few falling paper scraps"),
+}
+SCENE_FRONT = (
+    "The input image is the background of one stage of a 2D pixel-art side-view action game. Draw "
+    "the FOREGROUND layer that goes in front of it, the same size and shape as the input: things "
+    "close to the camera that frame the scene and give it depth. Match the input's pixel-art "
+    "technique, pixel size and palette exactly, but make everything much DARKER than the "
+    "background, near-silhouette with only a little rim light, because it is close and unlit. "
+    "Draw only these: %s. "
+    "Keep it all hugging the border: nothing reaches further in than one seventh of the width "
+    "from the left or right edge, or one fifth of the height from the top or bottom edge. The "
+    "whole middle of the picture stays empty, and so does the top edge across the left half. "
+    "Everywhere that is empty is perfectly flat pure magenta #FF00FF. Crisp hard-edged pixel "
+    "clusters; no blur, no glow, no soft shadows, no characters, no text."
+)
+SCENE_AIR = (
+    "The input image is the background of one stage of a 2D pixel-art side-view action game. Draw "
+    "the ATMOSPHERE layer that floats in front of it, the same size and shape as the input, as "
+    "light on pure flat BLACK #000000: %s. The mist lies in thin, broken, horizontal bands "
+    "across the lower third of the picture only, densest near the bottom and fading out upward, "
+    "with clear black gaps between the bands; the motes are scattered over the whole picture, "
+    "each only a few pixels. Nothing else: no scenery, no ground, no characters, no text. Pixel "
+    "art with hard-edged shade steps in the input's pixel size; dim and subtle, never bright."
+)
+
+
+# Whole-scene concept paintings to choose a direction from, saved under art_review/concepts.
+SCENE_CONCEPT = (
+    "The input image is the background of one stage of a 2D pixel-art side-view action game set "
+    "in old China. Repaint it as a richer, more beautiful version of the SAME place in the same "
+    "pixel-art style: keep the composition, the camera, the flat stone ground strip along the "
+    "bottom and the red patterned band under it exactly where they are, and keep the middle of "
+    "the picture above the ground open so two characters can fight there. %s Give it clear depth "
+    "in layers: a detailed foreground at the left and right edges, a middle ground, and a soft "
+    "far distance. Classical Chinese (gufeng) mood, elegant and atmospheric, harmonious colours. "
+    "No characters, no people, no animals, no text, no interface, no border."
+)
+SCENE_CONCEPTS = {
+    "1_a": "Add more light and life: several glowing paper lanterns hanging at different depths with warm halos that light the wet stone and the pine bark, lit windows in the distant village, thin rain, drifting mist between the hills, puddles on the stones reflecting the lantern light.",
+    "1_b": "Change the mood to a warm lantern-lit rainy evening: strings of red and amber lanterns under the pine and along a roofline, prayer ribbons and wooden wish plaques hanging from the branches, a small shrine with candles at the left, fireflies, soft golden light against the violet rain.",
+    "2_a": "Make the wisteria tree the star: much longer, fuller hanging flower clusters at several depths, round ripe glowing fruit and small paper lanterns hanging among them on strings, petals falling, light shafts through the canopy, lanterns by the well and the gate, flower petals scattered on the stones.",
+    "2_b": "Change the mood to a moonlit garden: a large pale moon behind the wisteria, the flower clusters glowing softly from within, hanging silk ribbons and wind chimes on the branches, a pond with lotus and reflections behind the ground strip, stone lanterns with warm light, fireflies.",
+    "3_a": "Add more light and life: red wedding lanterns hanging on the bamboo at several depths, red silk ribbons tied to the stalks, a brighter moon with a halo and thin clouds, blue foxfire wisps floating among the far bamboo, mist low over the ground, stone lanterns lit along the path.",
+    "4_a": "Add more light and life: many more paper lanterns in several sizes and colours strung across at different depths, stalls with lit goods, masks and toys hanging, banners, wet stones reflecting all the lights, steam from a food stall, a bright moon behind thin clouds.",
+}
+
+
 def api_key() -> str:
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     env_file = ROOT / ".env"
@@ -461,7 +530,7 @@ def main() -> None:
     parser.add_argument("sheets", nargs="*", help="sheets to generate (default: all): " + ", ".join(list(SHEETS) + list(GIRL_SHEETS)))
     args = parser.parse_args()
     wisteria = args.wisteria
-    unknown = [name for name in args.sheets if name not in SHEETS and name not in GIRL_SHEETS and name not in ("effects", "fox_flames")]
+    unknown = [name for name in args.sheets if name not in SHEETS and name not in GIRL_SHEETS and name not in ("effects", "fox_flames") and not name.startswith("scene_")]
     if unknown:
         parser.error("unknown sheet: " + ", ".join(unknown))
     key = api_key()
@@ -469,6 +538,17 @@ def main() -> None:
         print("Generating", name, "...", flush=True)
         if name == "effects":
             generate_effects(key)
+            continue
+        if name.startswith("scene_concept_"):
+            which = name[len("scene_concept_"):]
+            save(ROOT / "art_review/concepts", "chapter" + which, generate(SCENE_CONCEPT % SCENE_CONCEPTS[which], "16:9", key, [SCENES[int(which[0])][0]]))
+            continue
+        if name.startswith("scene_front_") or name.startswith("scene_air_"):
+            chapter = int(name.rsplit("_", 1)[1])
+            background, close, air = SCENES[chapter]
+            front = name.startswith("scene_front_")
+            prompt = (SCENE_FRONT % close) if front else (SCENE_AIR % air)
+            save(ROOT / "assets/effects/scenes", "%s_%d_source" % ("front" if front else "air", chapter), generate(prompt, "16:9", key, [background]))
             continue
         if name == "fox_flames":
             save(ROOT / "assets/effects/foxfire", "flames_source", generate(FOX_FLAMES, "1:1", key, FOX_REFERENCE))

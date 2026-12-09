@@ -1,7 +1,6 @@
 extends Node2D
 
 const JOURNEY := preload("res://scripts/journey_state.gd")
-const BACKGROUND := preload("res://assets/chapter3/backgrounds/moon_bamboo_wedding_pixel_v1.png")
 const BOSS := preload("res://assets/chapter3/pixel/qingyan_idle.png")
 const BOSS_WALK := [preload("res://assets/chapter3/pixel/qingyan_walk_0.png"), preload("res://assets/chapter3/pixel/qingyan_walk_1.png"), preload("res://assets/chapter3/pixel/qingyan_walk_2.png")]
 const BOSS_JUMP := preload("res://assets/chapter3/pixel/qingyan_jump.png")
@@ -44,6 +43,7 @@ var silk_guard = preload("res://scripts/silk_guard.gd").new()
 # Her drawn moves and the new ones (roll, spin, plunge, heavy thrust, glide), shared by the chapters.
 var hero_moves = preload("res://scripts/xiaoyu_moves.gd").new()
 const KeyHints := preload("res://scripts/key_hints.gd")
+const SceneLayers := preload("res://scripts/scene_layers.gd")
 var inventory = preload("res://scripts/inventory_panel.gd").new()
 var combat_sounds = preload("res://scripts/combat_sounds.gd").new()
 var dialogue_box = preload("res://scripts/dialogue_box.gd").new()
@@ -124,12 +124,7 @@ func _ready() -> void:
 		JOURNEY.apply_preferences()
 		reduce_shake = bool(JOURNEY.preferences().get_value("settings", "reduce_shake", false))
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var backdrop := Sprite2D.new()
-	backdrop.texture = BACKGROUND
-	backdrop.centered = false
-	backdrop.scale = Vector2(960.0 / BACKGROUND.get_width(), 540.0 / BACKGROUND.get_height())
-	backdrop.z_index = -1
-	backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var backdrop := SceneLayers.backdrop(3)
 	add_child(backdrop)
 	var wedding_lanterns := preload("res://scripts/wedding_lanterns.gd").new()
 	wedding_lanterns.z_index = -1
@@ -798,6 +793,7 @@ func _draw() -> void:
 	weather.draw(self)
 	if inventory.opened:
 		return
+	SceneLayers.draw_air(self, 3)
 	_draw_sweep()
 	if boss_attack == "teleport_vanish":
 		for i in 12:

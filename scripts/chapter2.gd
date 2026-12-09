@@ -78,7 +78,6 @@ const BOSS_BACKHOP_DURATION := 0.34
 const BOSS_VAULT_DURATION := 0.58
 const SAVE := "user://chapter2_memory.cfg"
 const FLOWER := preload("res://assets/chapter2/wisteria/single_hand/idle.png")
-const GARDEN := preload("res://assets/chapter2/wisteria/garden.png")
 const FONT := preload("res://assets/chapter1/chinese.ttc")
 const HELD_VINE_LEAF := preload("res://assets/chapter2/vine/vine_sprig_b.png")
 const HELD_VINE_TIP := preload("res://assets/chapter2/vine/vine_tip.png")
@@ -127,6 +126,7 @@ var attack_up := false
 const BLOOM := preload("res://scripts/bloom_burst.gd")
 const FX_LAYER := preload("res://scripts/fx_layer.gd")
 const KeyHints := preload("res://scripts/key_hints.gd")
+const SceneLayers := preload("res://scripts/scene_layers.gd")
 const LANG := preload("res://scripts/lang.gd")
 const WISTERIA := [Color("e6d2f7"), Color("b08ad8"), Color("fff0c5"), Color("8c63c0")]
 const WISTERIA_PUFF := [Color("f3e8fc"), Color("a784cf")]
@@ -147,7 +147,7 @@ var boss_stride_frames: Array[Texture2D] = []
 var boss_stride_flash_frames: Array[Texture2D] = []
 # Her whip strike and her leap redrawn as eight key poses each, shown in place of the six
 # cast and four leap frames. The palm in each whip pose, for the vine's root:
-const WHIP_HAND_OFFSETS := [Vector2(36, -80), Vector2(-25, -114), Vector2(-12, -134), Vector2(-23, -136), Vector2(58, -130), Vector2(84, -96), Vector2(50, -68), Vector2(35, -55)]
+const WHIP_HAND_OFFSETS := [Vector2(34, -78), Vector2(12, -90), Vector2(-25, -91), Vector2(7, -137), Vector2(49, -117), Vector2(54, -100), Vector2(33, -49), Vector2(10, -79)]
 const LEAP_NEW_HAND_OFFSETS := [Vector2(33, -78), Vector2(23, -48), Vector2(33, -78), Vector2(30, -70), Vector2(27, -122), Vector2(30, -70), Vector2(30, -60), Vector2(33, -78)]
 var boss_whip_frames: Array[Texture2D] = []
 var boss_leap_new_frames: Array[Texture2D] = []
@@ -344,17 +344,7 @@ func _ready() -> void:
 		JOURNEY.apply_preferences()
 		reduce_shake = bool(JOURNEY.preferences().get_value("settings", "reduce_shake", false))
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	backdrop = Sprite2D.new()
-	backdrop.texture = GARDEN
-	backdrop.centered = false
-	backdrop.scale = Vector2(960.0 / GARDEN.get_width(), 540.0 / GARDEN.get_height())
-	backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	backdrop.z_index = -1
-	var wind_shader := Shader.new()
-	wind_shader.code = "shader_type canvas_item; uniform float gust = 0.0; void fragment() { vec2 uv = UV; float canopy = (1.0 - smoothstep(0.08, 0.56, uv.y)) * (1.0 - smoothstep(0.34, 0.54, uv.x)); uv.x += canopy * gust * (0.001 + 0.001 * sin(TIME * 3.5 + uv.y * 13.0)); COLOR = texture(TEXTURE, uv); COLOR.rgb *= 1.0 - 0.42 * (1.0 - smoothstep(0.07, 0.18, UV.y)); }"
-	var wind_material := ShaderMaterial.new()
-	wind_material.shader = wind_shader
-	backdrop.material = wind_material
+	backdrop = SceneLayers.backdrop(2, 0.42)
 	add_child(backdrop)
 	weather.reset(Vector2(960, 540))
 	walk.setup_audio(self)
@@ -1915,6 +1905,7 @@ func _draw() -> void:
 		weather.draw(self)
 	if inventory.opened:
 		return
+	SceneLayers.draw_air(self, 2)
 	draw_gust()
 	var calm_pose := phase in ["explore", "dialogue", "settling", "peace", "leaving"]
 	var pose_tex: Texture2D = boss_display_pose()

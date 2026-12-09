@@ -47,6 +47,7 @@ var guard_practiced: bool = false
 const BLOOM := preload("res://scripts/bloom_burst.gd")
 const FX_LAYER := preload("res://scripts/fx_layer.gd")
 const KeyHints := preload("res://scripts/key_hints.gd")
+const SceneLayers := preload("res://scripts/scene_layers.gd")
 const LANG := preload("res://scripts/lang.gd")
 const POPUP_TIME := 0.7
 var battle_bgm = preload("res://scripts/bgm.gd").new()
@@ -147,6 +148,7 @@ func _ready():
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	walk.setup_audio(self)
 	background = pixel_texture("res://assets/chapter1/backgrounds/rain_town_pixel_v1.png")
+	add_child(SceneLayers.backdrop(1))
 	combat_sounds.setup(self)
 	battle_bgm.setup(self, "res://assets/audio/music/silk_battle.mp3", -8.0)
 	fx_layer.painter = draw_fx
@@ -1079,15 +1081,10 @@ func _draw():
 	var strength: float = pow(shake_time / 0.18, 2) if not reduce_shake else 0.0
 	world_offset = Vector2(sin(feedback_clock*95)*3.0,cos(feedback_clock*113)*1.7)*strength
 	world_transform(Vector2.ZERO)
-	var source_size := background.get_size()
-	var source_floor := source_size.y * BACKGROUND_ROAD_Y
-	# Keep the full illustration while aligning the stone surface with actors and
-	# the spinning wheel. Both regions meet on the same source row, without a seam.
-	draw_texture_rect_region(background, Rect2(0, 0, 960, FLOOR_Y), Rect2(0, 0, source_size.x, source_floor))
-	draw_texture_rect_region(background, Rect2(0, FLOOR_Y, 960, 540 - FLOOR_Y), Rect2(0, source_floor, source_size.x, source_size.y - source_floor))
 	weather.draw(self)
 	if inventory.opened:
 		return
+	SceneLayers.draw_air(self, 1)
 	if phase == "dialogue" and not paused and not memory_open:
 		draw_story_dialogue()
 		return
