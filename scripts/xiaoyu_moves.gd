@@ -10,6 +10,7 @@ extends RefCounted
 # The helper reads and writes the chapter's own variables by name; `names`
 # maps the usual names to a chapter's own where they differ.
 
+const Wishes := preload("res://scripts/wishes.gd")
 const FRAME_SIZE := Vector2(128, 128)
 const FOOT := Vector2(64, 120)
 const MOVE_NAMES := ["roll", "spin", "jump", "hurt", "slash_a", "slash_b", "slash_c", "plunge", "charge", "glide", "idle", "turn", "run", "walk"]
@@ -70,8 +71,12 @@ var heavy_hit := false
 var spin_time := 0.0
 var spin_cooldown := 0.0
 var spin_hit := false
+# The roll is a move of its own: longer than the chapter's dash, so each drawing
+# is held long enough to read, and committed to the way she faces.
+const ROLL_TIME := 0.5
+const ROLL_SPEED := 300.0
 var rolling := false
-var roll_total := 0.18
+var roll_time := 0.0
 var jump_key_down := false
 var jump_cut_ready := false
 var jump_buffer := 0.0
@@ -117,8 +122,9 @@ func grounded() -> bool:
 # The same four tiles in every chapter; the guard is shown locked until the silk umbrella is hers.
 func key_hints() -> Array:
 	return [
-		["J", "Attack", read("attack_time") > 0.0 or heavy_time > 0.0], ["L", "Spin", spin_time > 0.0],
-		["K", "Guard", host.silk_guard.active(), not host.silk_guard.enabled], ["Shift", "Roll", read("dash_time") > 0.0],
+		["J", "Attack", read("attack_time") > 0.0], ["J+", "Charge", heavy_time > 0.0 or charge_hold >= CHARGE_READY, not Wishes.has("charge", host)],
+		["L", "Spin", spin_time > 0.0, not Wishes.has("spin", host)],
+		["K", "Guard", host.silk_guard.active(), not host.silk_guard.enabled], ["Shift", "Roll", read("dash_time") > 0.0 or rolling],
 	]
 
 func playable() -> bool:
@@ -135,7 +141,7 @@ func press(key: int) -> bool:
 		return true
 	var guarding: bool = host.silk_guard.active()
 	if key == KEY_L:
-		if spin_cooldown <= 0.0 and grounded() and read("dash_time") <= 0.0 and not guarding and playable():
+		if spin_cooldown <= 0.0 and grounded() and read("dash_time") <= 0.0 and not guarding and playable() and Wishes.has("spin", host):
 			host.silk_guard.interrupt_close()
 			spin_time = SPIN_TIME
 			spin_cooldown = SPIN_COOLDOWN
@@ -147,8 +153,9 @@ func press(key: int) -> bool:
 		# Pressed just before landing: jump again the moment she touches down.
 		jump_buffer = INPUT_BUFFER
 	if key == KEY_SHIFT and read("dash_cooldown") <= 0.0:
-		# On the ground the dash is drawn as a roll.
+		# On the ground the dash is a roll.
 		rolling = grounded()
+		roll_time = ROLL_TIME if rolling else 0.0
 	if key == KEY_J:
 		if plunging:
 			return true
@@ -172,13 +179,18 @@ func press(key: int) -> bool:
 
 # True while a move plants her feet; the chapter should ignore left and right.
 func rooted() -> bool:
-	return spin_time > 0.0 or heavy_time > 0.0 or plunge_land > 0.0
+	return spin_time > 0.0 or heavy_time > 0.0 or plunge_land > 0.0 or rolling
 
 # Sideways speed a move adds on its own: the heavy thrust carries her forward,
 # and stopping from a run slides a little.
 func drive() -> float:
 	if heavy_time > HEAVY_TIME - 0.12:
 		return HEAVY_LUNGE_SPEED * float(host.facing)
+	if rolling:
+		# A chapter that moves its own dash carries her first; the roll takes over after it.
+		if "dash_speed" in host and read("dash_time") > 0.0:
+			return 0.0
+		return ROLL_SPEED * float(host.facing) * clampf(roll_time / (ROLL_TIME * 0.45), 0.35, 1.0)
 	return SKID_SPEED * float(host.facing) * skid_time / SKID_TIME
 
 # How much faster than a walk she is moving: the chapter multiplies its walking speed by this.
@@ -225,7 +237,7 @@ func physics(delta: float) -> void:
 	host.vy = vy
 	# Keep holding J after a swing to coil up; letting go releases a heavy thrust.
 	var busy: bool = read("attack_time") > 0.0 or read("dash_time") > 0.0 or rooted()
-	if Input.is_physical_key_pressed(KEY_J) and not airborne and not busy and free:
+	if Input.is_physical_key_pressed(KEY_J) and not airborne and not busy and free and Wishes.has("charge", host):
 		charge_hold += delta
 	else:
 		if charge_hold >= CHARGE_READY and not airborne and not busy and free and not Input.is_physical_key_pressed(KEY_J):
@@ -233,13 +245,14 @@ func physics(delta: float) -> void:
 			heavy_hit = false
 			host.combat_sounds.play("umbrella_swing")
 		charge_hold = 0.0
-	if read("dash_time") > 0.0:
-		roll_total = maxf(roll_total, read("dash_time")) if rolling else roll_total
-	else:
-		rolling = false
-		roll_total = 0.0
-	if airborne:
-		rolling = false
+	roll_time = maxf(0.0, roll_time - delta)
+	if airborne or (read("attack_time") > 0.0 and read("dash_time") <= 0.0):
+		# A jump or a slash cuts the roll short.
+		roll_time = 0.0
+	rolling = roll_time > 0.0
+	if rolling:
+		# Nothing touches her until she is back on her feet.
+		write("invincible", maxf(read("invincible"), 0.12))
 	# Turning round is a move of its own, not an instant mirror.
 	var plain: bool = not airborne and not busy and free and charge_hold <= 0.0
 	if shown_facing == 0:
@@ -305,6 +318,8 @@ func strike(boss_x: float, boss_lift: float) -> int:
 func hurt() -> void:
 	hurt_time = HURT_TIME
 	spin_time = 0.0
+	roll_time = 0.0
+	rolling = false
 	plunging = false
 	gliding = false
 	heavy_time = 0.0
@@ -340,8 +355,9 @@ func frame() -> Texture2D:
 	var dash := read("dash_time")
 	if spin_time > 0.0:
 		return spread("spin", 1.0 - spin_time / SPIN_TIME, 0, 6)
-	if rolling and dash > 0.0:
-		return spread("roll", 1.0 - dash / maxf(roll_total, 0.01), 1, 7)
+	if rolling:
+		# Lunge, dive, over, over, onto her feet, crouch, rise: the tumble is quick and the landing is held.
+		return timed("roll", ROLL_TIME - roll_time, [1, 2, 3, 4, 5, 6, 7], [0.05, 0.12, 0.2, 0.28, 0.36, 0.44])
 	if plunging:
 		return moves["plunge"][2] if plunge_time < 0.08 else moves["plunge"][3 + int(plunge_time * 12.0) % 2]
 	if plunge_land > 0.0:

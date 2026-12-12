@@ -4,7 +4,7 @@ extends RefCounted
 # the key that triggers it on a small tag, and the action's name underneath.
 # Each hint is [key text, action name, lit]; a lit tile shows the action in use.
 # An optional fourth value, true, shows the tile dimmed: a move not yet learned.
-# The icon is chosen by the action name: "Attack", "Spin", "Guard", "Dodge" or "Roll".
+# The icon is chosen by the action name: "Attack", "Charge", "Spin", "Guard", "Dodge" or "Roll".
 
 const LANG := preload("res://scripts/lang.gd")
 const TILE := 44.0
@@ -38,6 +38,8 @@ static func draw(canvas: CanvasItem, font: Font, hints: Array) -> void:
 				_guard(canvas, center, ink, accent)
 			"Spin":
 				_spin(canvas, center, ink, accent)
+			"Charge":
+				_charge(canvas, center, ink, accent)
 			"Dodge", "Roll":
 				_dodge(canvas, center, ink, accent)
 		# Key tag on the tile's top-left corner.
@@ -97,6 +99,16 @@ static func _spin(canvas: CanvasItem, c: Vector2, ink: Color, accent: Color) -> 
 		var tip := c + Vector2.from_angle(turn + 1.9) * 16.0
 		canvas.draw_line(tip, tip + Vector2.from_angle(turn + 0.4) * 5.0, accent, 2.0, true)
 		canvas.draw_line(tip, tip + Vector2.from_angle(turn + 3.2) * 5.0, accent, 2.0, true)
+
+# The umbrella drawn back and thrust straight ahead, with the light gathered at its tip.
+static func _charge(canvas: CanvasItem, c: Vector2, ink: Color, accent: Color) -> void:
+	canvas.draw_line(c + Vector2(-15, 4), c + Vector2(9, 4), ink, 5.0, true)
+	canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(8, -3), c + Vector2(17, 4), c + Vector2(8, 11)]), ink)
+	canvas.draw_arc(c + Vector2(-15, 8), 4.0, PI * 0.5, PI * 1.5, 8, ink, 2.0, true)
+	for ring: float in [7.0, 12.0]:
+		canvas.draw_arc(c + Vector2(13, 4), ring, -1.0, 1.0, 8, accent, 1.6, true)
+	for streak: float in [-9.0, -4.0]:
+		canvas.draw_line(c + Vector2(-14, streak), c + Vector2(-2 + streak * 0.5, streak), accent, 1.6, true)
 
 # A burst of speed.
 static func _dodge(canvas: CanvasItem, c: Vector2, ink: Color, accent: Color) -> void:

@@ -266,7 +266,7 @@ func _switch_language() -> void:
 	get_tree().reload_current_scene()
 
 func _begin_story() -> void:
-	_go_to("res://chapter0.tscn")
+	_go_to("res://scenes/opening.tscn")
 
 func _continue_journey() -> void:
 	_show_chapters()

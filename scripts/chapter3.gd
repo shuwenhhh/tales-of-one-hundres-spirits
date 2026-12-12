@@ -44,6 +44,8 @@ var silk_guard = preload("res://scripts/silk_guard.gd").new()
 var hero_moves = preload("res://scripts/xiaoyu_moves.gd").new()
 const KeyHints := preload("res://scripts/key_hints.gd")
 const SceneLayers := preload("res://scripts/scene_layers.gd")
+const WishTrail := preload("res://scripts/wish_trail.gd")
+const Wishes := preload("res://scripts/wishes.gd")
 var inventory = preload("res://scripts/inventory_panel.gd").new()
 var combat_sounds = preload("res://scripts/combat_sounds.gd").new()
 var dialogue_box = preload("res://scripts/dialogue_box.gd").new()
@@ -147,6 +149,7 @@ func _ready() -> void:
 	silk_guard.setup(JOURNEY.has_silk_guard())
 	hero_moves.setup(self, FLOOR)
 	inventory.mount(self)
+	WishTrail.attach(self, 3)
 	queue_redraw()
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -205,7 +208,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == KEY_SHIFT and dash_cooldown <= 0.0:
 		dash_time = 0.18
 		dash_cooldown = 0.9
-		invincible = 0.25
+		invincible = 0.35
 	if key == KEY_J and attack_cooldown <= 0.0:
 		silk_guard.interrupt_close()
 		attack_time = 0.31
@@ -881,7 +884,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 	silk_guard.draw(self, player)
 	hero_moves.draw_effects(self, player)
-	if phase == "battle":
+	if phase in ["explore", "battle", "peace"]:
 		KeyHints.draw(self, FONT, hero_moves.key_hints())
 	if hit_feedback > 0.0:
 		var t := 1.0 - hit_feedback / 0.35

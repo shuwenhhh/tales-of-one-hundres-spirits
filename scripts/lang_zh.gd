@@ -270,4 +270,5 @@ const TEXT := {
 	"PEACH": "桃花妖",
 	"QINGYAN": "青砚",
 	"FACELESS": "纸灯妖",
+	"Charge": "蓄力",
 }

@@ -127,6 +127,8 @@ const BLOOM := preload("res://scripts/bloom_burst.gd")
 const FX_LAYER := preload("res://scripts/fx_layer.gd")
 const KeyHints := preload("res://scripts/key_hints.gd")
 const SceneLayers := preload("res://scripts/scene_layers.gd")
+const WishTrail := preload("res://scripts/wish_trail.gd")
+const Wishes := preload("res://scripts/wishes.gd")
 const LANG := preload("res://scripts/lang.gd")
 const WISTERIA := [Color("e6d2f7"), Color("b08ad8"), Color("fff0c5"), Color("8c63c0")]
 const WISTERIA_PUFF := [Color("f3e8fc"), Color("a784cf")]
@@ -262,7 +264,7 @@ var sky_ready := false
 var gust_x := 0.0
 var gust_blast := 0.0
 var hover_petal_clock := 0.0
-const ROLL_TIME := 0.34
+const ROLL_TIME := 0.48
 const ROLL_SPEED := 300.0
 const SPIN_TIME := 0.56
 const SPIN_COOLDOWN := 1.4
@@ -358,6 +360,7 @@ func _ready() -> void:
 	# Chapter Two follows the silk-umbrella lesson; direct chapter launches need it too.
 	silk_guard.setup(true)
 	inventory.mount(self)
+	WishTrail.attach(self, 2)
 	for i in 6:
 		var pose_texture: Texture2D = load("res://assets/chapter1/pixel/girl/pose_%d.png" % i)
 		girl.append(pose_texture)
@@ -496,7 +499,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if spin_time > 0.0:
 		return
-	if key == KEY_L and spin_cooldown <= 0.0 and on_ground() and dash_time <= 0.0 and not silk_guard.active() and phase in ["battle", "explore", "peace"]:
+	if key == KEY_L and spin_cooldown <= 0.0 and on_ground() and dash_time <= 0.0 and not silk_guard.active() and phase in ["battle", "explore", "peace"] and Wishes.has("spin", self):
 		silk_guard.interrupt_close()
 		spin_time = SPIN_TIME
 		spin_cooldown = SPIN_COOLDOWN
@@ -534,7 +537,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			attack_time = 0.0
 		dash_time = ROLL_TIME if rolling else 0.18
 		dash_cooldown = 0.9
-		invincible = maxf(invincible, ROLL_TIME if rolling else 0.25)
+		invincible = maxf(invincible, ROLL_TIME + 0.1 if rolling else 0.35)
 	if key == KEY_J and y < ground_below() - 24.0 and not plunging and phase in ["battle", "explore", "peace"]:
 		# In the air the umbrella turns point-down and she drops on it.
 		silk_guard.interrupt_close()
@@ -828,7 +831,7 @@ func _physics_process(delta: float) -> void:
 			idle_clock += delta
 		turn_time = maxf(0.0, turn_time - delta)
 		# Keep holding J after a swing to coil up; letting go releases a heavy thrust.
-		var holding_strike: bool = Input.is_physical_key_pressed(KEY_J) and not airborne and attack_time <= 0.0 and heavy_time <= 0.0 and spin_time <= 0.0 and dash_time <= 0.0 and plunge_land <= 0.0 and not silk_guard.active() and phase in ["battle", "explore", "peace"]
+		var holding_strike: bool = Input.is_physical_key_pressed(KEY_J) and not airborne and attack_time <= 0.0 and heavy_time <= 0.0 and spin_time <= 0.0 and dash_time <= 0.0 and plunge_land <= 0.0 and not silk_guard.active() and phase in ["battle", "explore", "peace"] and Wishes.has("charge", self)
 		if holding_strike:
 			charge_hold += delta
 		else:
@@ -2012,8 +2015,10 @@ func _draw() -> void:
 	label("CHAPTER 2 · WISTERIA RAIN", Vector2(28, 35), 17)
 	if grief > 0:
 		label(LANG.t("HEALTH") + "  " + "●".repeat(hp) + "○".repeat(6 - hp), Vector2(28, 61), 16, Color("eec9aa"))
+	if phase in ["explore", "battle", "peace"]:
+		KeyHints.draw(self, FONT, [["J", "Attack", attack_time > 0.0], ["J+", "Charge", heavy_time > 0.0 or charge_hold >= CHARGE_READY, not Wishes.has("charge", self)],
+			["L", "Spin", spin_time > 0.0, not Wishes.has("spin", self)], ["K", "Guard", silk_guard.active(), not silk_guard.enabled], ["Shift", "Roll", dash_time > 0.0]])
 	if phase == "battle":
-		KeyHints.draw(self, FONT, [["J", "Attack", attack_time > 0.0], ["L", "Spin", spin_time > 0.0], ["K", "Guard", silk_guard.active()], ["Shift", "Roll", dash_time > 0.0]])
 		label("Wisteria Spirit's Grief", Vector2(430, 34), 16)
 		draw_rect(Rect2(350, 44, BOSS_BAR_WIDTH, 8), Color("384055"))
 		draw_rect(Rect2(350, 44, BOSS_BAR_WIDTH * grief / MAX_GRIEF, 8), Color("d89bb8"))

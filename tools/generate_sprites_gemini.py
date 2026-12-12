@@ -454,6 +454,46 @@ SCENE_CONCEPTS = {
 }
 
 
+# The opening film: full-screen story illustrations in the hand of the main menu painting.
+CG_MENU = ROOT / "assets/ui/xiaoyu_umbrella_menu_v1.png"
+CG_STYLE = (
+    "A full-screen story illustration for the opening film of a game, 16:9, like a key frame from "
+    "a hand-drawn animated film. The FIRST input image is the game's title painting: match its "
+    "drawing style exactly (clean anime line art, flat cel shading with woodblock-print texture, "
+    "indigo, vermilion and cream palette, Japanese-Chinese ukiyo-e flavour), and its heroine "
+    "Xiaoyu exactly wherever she appears: a girl of about twelve with a dark bob haircut, a white "
+    "blouse with a bow, a dark blue pinafore dress, carrying a vermilion and indigo oil-paper "
+    "umbrella. Old southern Chinese town, a rainy night. %s Cinematic composition with depth, "
+    "atmospheric light, rain. Keep the lower sixth of the picture calm and dark enough for a line "
+    "of subtitle. No text, no letters, no caption, no logo, no border, no frame, no panel layout."
+)
+CG_SHOTS = {
+    1: ("Wide shot from behind and above: Xiaoyu, small, walks alone with her umbrella along a wet stone road into an old town of tiled roofs and closed shutters; a few townspeople hurry past with their heads down under hats, seeing nothing; far ahead a few faint, strange lights hang in the rain.", []),
+    2: ("Close shot of Xiaoyu's face under the rim of her umbrella, looking up and a little to one side, calm and curious; small drifting lights that no one else notices are reflected in her eyes, and a few of them float in the dark air around her.", []),
+    3: ("Xiaoyu, seen from behind in the foreground, stands in the rain looking at an old grandmother in a dark hooded cloak who sits at a wooden spinning wheel under a single paper lantern; fine white silk threads rise from the wheel and drift through the rain like smoke. The SECOND input image shows the grandmother's design: keep her cloak, face and proportions, redrawn in the painting's style.", ["assets/chapter1/pixel/granny/pose_0.png"]),
+    4: ("A wisteria spirit, a graceful young woman with long lilac hair and blossoms in it and pale flowing robes, sits beside an old stone well under an enormous flowering wisteria, looking down at the still water where a reflection that is not hers lingers; a full moon behind the blossoms; Xiaoyu watches quietly from the garden gate, small, at the edge of the picture. The SECOND input image shows the spirit's design: keep her hair, flowers and costume, redrawn in the painting's style.", ["assets/chapter2/wisteria/reaction/source.jpg"]),
+    5: ("On a misty mountain road through tall bamboo hung with red wedding lanterns, a tall slender man in grey-green robes and a white fox mask stands in the way with one hand raised; a red thread runs from his wrist along the ground to Xiaoyu's shoes; small blue foxfires float between the stalks. Xiaoyu faces him from the foreground, seen from behind. The SECOND input image shows the masked man's design: keep his mask, hair and robes, redrawn in the painting's style.", ["assets/chapter3/pixel/qingyan_breath_0.png"]),
+    6: ("A night market glowing with paper lanterns of many colours and a stall hung with smiling masks; in the middle a small round paper-lantern spirit, white and soft like a rice dumpling with a little painted face and tiny legs, holds a smiling mask up in front of its own uncertain face; Xiaoyu crouches to its height at the side, holding out a candied-fruit skewer. The SECOND input image shows the little spirit's design: keep its round white body and simple face, redrawn in the painting's style.", ["assets/chapter4/paper_stand.png"]),
+    0: ("Wide shot: Xiaoyu arrives in the town with her father and mother. The three walk toward the viewer along a wet stone street of old tiled houses: her father, a tall kind-looking man in a plain coat, carries two suitcases; her mother, in a long coat, holds a paper map and a cloth bundle and looks up at the houses; Xiaoyu walks between and a little behind them under her umbrella, looking off to one side at something the grown-ups have not noticed. A handcart of boxes stands by an open door with warm light.", []),
+    7: ("Xiaoyu from behind, in the middle distance, opens her umbrella wide and steps forward into the rain along a road that leads toward four soft lights far apart in the night (one silk-white, one lilac, one fox-fire blue, one warm lantern gold); the wind lifts her hair and the hem of her dress; the upper middle of the picture is open night sky.", []),
+}
+
+# What everyone else sees. Each is an edit of a finished shot: the same picture with the
+# spirit gone and an ordinary thing in its place, so the film can turn one into the other.
+CG_ORDINARY = (
+    "Edit the input image, a story illustration. Keep the whole picture exactly as it is: the "
+    "same composition, camera, drawing style, colours, rain, the girl with the umbrella and "
+    "every building and object in exactly the same place. Change only this: %s Paint the "
+    "background that was hidden behind what you remove so that it looks natural. No text."
+)
+CG_ORDINARY_SHOTS = {
+    3: "remove the old grandmother and the drifting white smoke of silk completely. The wooden spinning wheel stays, standing alone under the lantern, and on top of it lies one fresh green mulberry leaf with a single small white silkworm on it.",
+    4: "remove the woman with lilac hair sitting by the well completely, and remove the reflection in the water. On the stone rim of the well, where she sat, lies one fallen cluster of lilac wisteria blossoms.",
+    5: "remove the masked man standing on the road completely, and remove the blue flames. Where he stood, a white fox mask hangs from a bamboo stalk on a length of red thread, and the red thread trails down along the ground.",
+    6: "remove the small round white spirit and the mask it holds completely. Where it stood, an ordinary plain white round paper lantern, unlit, sits on the wet stones.",
+}
+
+
 def api_key() -> str:
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     env_file = ROOT / ".env"
@@ -530,7 +570,7 @@ def main() -> None:
     parser.add_argument("sheets", nargs="*", help="sheets to generate (default: all): " + ", ".join(list(SHEETS) + list(GIRL_SHEETS)))
     args = parser.parse_args()
     wisteria = args.wisteria
-    unknown = [name for name in args.sheets if name not in SHEETS and name not in GIRL_SHEETS and name not in ("effects", "fox_flames") and not name.startswith("scene_")]
+    unknown = [name for name in args.sheets if name not in SHEETS and name not in GIRL_SHEETS and name not in ("effects", "fox_flames") and not name.startswith("scene_") and not name.startswith("cg_")]
     if unknown:
         parser.error("unknown sheet: " + ", ".join(unknown))
     key = api_key()
@@ -538,6 +578,16 @@ def main() -> None:
         print("Generating", name, "...", flush=True)
         if name == "effects":
             generate_effects(key)
+            continue
+        if name.startswith("cg_") and name.endswith("a"):
+            shot = int(name[3:-1])
+            source = sorted((ROOT / "assets/cg").glob("opening_%d_source.*g" % shot))[0]
+            save(ROOT / "assets/cg", "opening_%da_source" % shot, generate(CG_ORDINARY % CG_ORDINARY_SHOTS[shot], "16:9", key, [source]))
+            continue
+        if name.startswith("cg_"):
+            shot = int(name[3:])
+            text, extra = CG_SHOTS[shot]
+            save(ROOT / "assets/cg", "opening_%d_source" % shot, generate(CG_STYLE % text, "16:9", key, [CG_MENU] + [ROOT / path for path in extra]))
             continue
         if name.startswith("scene_concept_"):
             which = name[len("scene_concept_"):]

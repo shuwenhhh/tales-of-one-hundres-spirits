@@ -48,6 +48,8 @@ const BLOOM := preload("res://scripts/bloom_burst.gd")
 const FX_LAYER := preload("res://scripts/fx_layer.gd")
 const KeyHints := preload("res://scripts/key_hints.gd")
 const SceneLayers := preload("res://scripts/scene_layers.gd")
+const WishTrail := preload("res://scripts/wish_trail.gd")
+const Wishes := preload("res://scripts/wishes.gd")
 const LANG := preload("res://scripts/lang.gd")
 const POPUP_TIME := 0.7
 var battle_bgm = preload("res://scripts/bgm.gd").new()
@@ -166,6 +168,7 @@ func _ready():
 	hero_moves.setup(self, FLOOR_Y, 0.34, {"attack_time": "attack", "attack_cooldown": "attack_cd", "dash_time": "dash", "dash_cooldown": "dash_cd", "invincible": "invulnerable"})
 	guard_practiced = JOURNEY.silk_guard_practiced()
 	inventory.mount(self)
+	WishTrail.attach(self, 1)
 	lesson_prompt = Label.new()
 	lesson_prompt.text = LANG.t("Press K · Open the umbrella")
 	lesson_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -297,7 +300,7 @@ func _unhandled_key_input(event):
 			dash_speed = maxf(dash_speed, absf(exit_x - player.x) / .18)
 		dash = 0.18
 		dash_cd = 0.9
-		invulnerable = maxf(invulnerable, 0.23)
+		invulnerable = maxf(invulnerable, 0.35)
 	if key == KEY_J:
 		begin_attack()
 
@@ -1163,8 +1166,9 @@ func _draw():
 	panel(Rect2(755, 16, 187, 64))
 	words("[1] Umbrella: On" if equipped else "[1] Umbrella: Off", Vector2(770, 40))
 	words(LANG.t("[M] Memories") + "  " + ("1 / 1" if memory else "0 / 1"), Vector2(770, 65))
-	if phase == "battle":
+	if phase in ["explore", "battle", "peace"]:
 		KeyHints.draw(self, font, hero_moves.key_hints())
+	if phase == "battle":
 		words("Grandmother's Grief", Vector2(420, 34), 16)
 		draw_rect(Rect2(350, 44, 260, 8), Color("273145"))
 		draw_rect(Rect2(350, 44, 260 * maxf(0, resolve) / MAX_RESOLVE, 8), Color("bfbbc8"))
