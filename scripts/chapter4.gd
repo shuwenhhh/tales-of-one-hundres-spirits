@@ -1,5 +1,7 @@
 extends Node2D
 
+var dash_feedback = preload("res://scripts/dash_feedback.gd").new()
+
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const BACKGROUND := preload("res://assets/chapter4/rain_market.png")
 const FONT := preload("res://assets/chapter1/chinese.ttc")
@@ -64,6 +66,7 @@ const ANGRY_BALL := preload("res://assets/chapter4/paper_rush.png")
 const ACTIVE_TIME := [2.25, 2.4, 0.9]
 
 func _ready() -> void:
+	add_child(dash_feedback)
 	if not test_mode:
 		JOURNEY.remember_chapter("res://chapter4.tscn")
 		JOURNEY.apply_preferences()
@@ -241,6 +244,7 @@ func _next_line() -> void:
 	elif not test_mode:
 		JOURNEY.complete_chapter("res://chapter4.tscn", lines)
 func _process(delta: float) -> void:
+	dash_feedback.advance(delta, dash_time > 0.0, player, facing, girl[3])
 	weather.advance(delta)
 	if not paused and not inventory.opened:
 		feedback_clock += delta
@@ -424,6 +428,7 @@ func _draw() -> void:
 		pose = 4
 	var texture := girl[pose]
 	walk.draw_shadow(self, player, FLOOR)
+	dash_feedback.paint(self)
 	if player_flash > 0.0 or invincible <= 0.0 or int(invincible * 12.0) % 2 == 0:
 		draw_set_transform(Vector2(roundf(player.x), roundf(player.y)), 0.0, Vector2(facing, 1))
 		if not silk_guard.presenting():

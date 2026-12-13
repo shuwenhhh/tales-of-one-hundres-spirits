@@ -13,6 +13,7 @@ func run() -> void:
 	assert(game.boss_leap_frames.size() == 4)
 	assert(game.boss_cast_frames.size() == 6)
 	assert(game.boss_dance_frames.size() == 4)
+	assert(game.boss_well_frames.size() == 6)
 	assert(game.hazard_blossoms.size() == 3)
 	assert(game.silk_guard.enabled)
 
@@ -20,13 +21,26 @@ func run() -> void:
 	game.x = 155.0
 	game._physics_process(0.016)
 	assert(game.phase == "explore")
-	assert(is_equal_approx(game.boss_x, game.INTRO_TREE_X))
-	game.x = 300.0
+	assert(is_equal_approx(game.boss_x, game.INTRO_WELL_X))
+	assert(game.well_encounter_active())
+	var encounter_frames := {}
+	for frame in 360:
+		game._physics_process(1.0 / 60.0)
+		encounter_frames[game.well_encounter_frame()] = true
+	assert(encounter_frames.size() == 6)
+	game.paused = true
+	var before: float = game.encounter_clock
+	game._physics_process(0.5)
+	assert(game.encounter_clock == before)
+	game.paused = false
+	game.x = game.INTRO_WELL_X - 150.0
 	game._physics_process(0.016)
 	assert(game.phase == "dialogue")
+	assert(game.well_encounter_active())
 	while game.phase == "dialogue":
 		game.next_line()
 	assert(game.boss_state == "opening_retreat")
+	assert(not game.well_encounter_active())
 	assert(game.held_vine_visible())
 	var hp_before: int = game.hp
 	game.update_boss(0.6)
@@ -63,7 +77,8 @@ func run() -> void:
 	game.update_boss(vine.end_time())
 	assert(vine.stage == vine.Stage.DONE)
 	game.update_boss(0.01)
-	assert(game.boss_state == "recover")
+	assert(game.boss_state == "whip_prepare" and game.branch_mode == "low")
+	assert(game.current_vine.ground_sweep)
 	game.clear_vines()
 	assert(game.held_vine_visible())
 	game.x = 485.0
@@ -108,6 +123,7 @@ func run() -> void:
 	assert(game.x > game.boss_x)
 	assert(game.hp == hp_before)
 	game.dash_time = 0.0
+	game.dash_invincible = 0.0
 
 	# A corner escape is movement only: no surprise ground vine after opening retreat.
 	game.boss_state = "rest"
@@ -151,7 +167,7 @@ func run() -> void:
 	assert(is_equal_approx(game.boss_x, landing))
 	assert(game.boss_state == "recover")
 	game.clear_vines()
-	# Rain first triggers strictly below half of the current grief pool.
+	# Rain triggers at exactly half of the current grief pool (50%).
 	game.boss_state = "rest"
 	game.grief = game.SECOND_PHASE_HALF + 1
 	game.battle_elapsed = 20.0
@@ -161,7 +177,7 @@ func run() -> void:
 	game.ultimate_pending = false
 	game.apply_boss_hit()
 	assert(game.grief == game.SECOND_PHASE_HALF)
-	assert(not game.ultimate_pending)
+	assert(game.ultimate_pending)
 	game.battle_elapsed += 2.0
 	game.apply_boss_hit()
 	assert(game.grief == game.SECOND_PHASE_HALF - 1)
@@ -199,6 +215,8 @@ func run() -> void:
 	assert(game.shots.is_empty())
 	assert(game.girl_flash > 0.0)
 	assert(game.invincible == game.HURT_INVINCIBILITY)
+	assert(game.rain_bind_time == game.RAIN_BIND_DURATION)
+	game.rain_bind_time = 0.0
 
 	# The last airborne hit lands and separates the actors before dialogue.
 	game.invincible = 2.0
@@ -278,6 +296,7 @@ func run() -> void:
 	# Three close hits force a readable counter. Its windup has no damage,
 	# and a fourth hit cannot cancel the committed sweep.
 	game.clear_vines()
+	game.reflect_stagger = 0.0
 	game.phase = "battle"
 	game.battle_elapsed = 10.0
 	game.boss_state = "rest"

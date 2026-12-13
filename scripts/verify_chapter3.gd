@@ -58,9 +58,12 @@ func run() -> void:
 	game.player.y = game.FLOOR - 100.0
 	game._update_attacks(0.2)
 	check(game.boss_x - dash_origin > 100.0 and game.hp == game.MAX_PLAYER_HP, "leftward dash travels and jump avoids hit")
-	game.player.y = game.FLOOR
+	game.player = Vector2(220, game.FLOOR)
+	game.boss_x = 690
+	game.hug_time = 0
+	game.forced_fan = false
 	game._set_boss_state("fan_windup")
-	game._update_attacks(0.39)
+	game._update_attacks(game.BREATH_WINDUP - 0.01)
 	check(game.foxfires.is_empty(), "fan has prefire warning")
 	game._update_attacks(0.02)
 	check(game.foxfires.size() == 1 and game.boss_attack == "fan_firing", "fan fires first foxfire after warning")
@@ -97,9 +100,10 @@ func run() -> void:
 	game.boss_hp = 4
 	check(is_equal_approx(game._windup(), 0.28), "half health reduces windup by 30 percent")
 	game._set_boss_state("fan_windup")
-	game._update_attacks(0.29)
-	check(game.foxfires.size() == 1, "half health fan launches earlier")
+	game._update_attacks(game.BREATH_WINDUP + 0.01)
+	check(game.foxfires.size() == 1, "half health breath preserves complete anticipation")
 	game.foxfires.clear()
+	game.forced_fan = false
 	game.pattern_index = 2
 	game._start_next_attack()
 	check(game.boss_attack == "ground_windup" and game.ground_fires.size() == 3, "phase two replaces teleport with three ground fires")
@@ -121,7 +125,7 @@ func run() -> void:
 	game.hug_time = 1.49
 	game._update_attacks(0.02)
 	check(game.boss_attack == "backjump" and game.forced_fan, "hugging triggers backjump and fan")
-	game._update_attacks(0.43)
+	game._update_attacks(game.JUMP_ANTICIPATION + game.JUMP_FLIGHT + game.JUMP_LANDING + 0.01)
 	check(game.boss_attack == "fan_windup", "backjump leads into fan")
 	game._set_boss_state("recover")
 	game.player.x = game.boss_x - 40.0
@@ -164,6 +168,53 @@ func run() -> void:
 	for i in game.lines.size():
 		game._next_line()
 	check(game.phase == "peace", "finishing ending dialogue completes the scene")
+	var signatures: Dictionary = {}
+	for tex in game.MOTION_BREATH + game.MOTION_JUMP:
+		check(tex.get_size() == Vector2(160,192), "animation frame has fixed canvas")
+		signatures[hash(tex.get_image().get_data())] = true
+	check(signatures.size() == 32, "all thirty-two poses are distinct drawings")
+	game.phase = "battle"
+	game.boss_x = 690
+	game.player = Vector2(220, game.FLOOR)
+	game.hug_time = 0
+	game._start_backjump(true)
+	game._update_attacks(0.2)
+	check(game.boss_x == 690 and game.boss_rise == 0 and game._jump_frame_index() == 3, "takeoff crouch keeps feet planted")
+	game._update_attacks(0.2)
+	check(game.boss_rise > 0 and game.boss_x > 690, "jump travels only after push-off")
+	game._update_attacks(0.35)
+	check(absf(game.boss_rise) < 0.01 and game.boss_attack == "backjump" and game._jump_frame_index() >= 12, "landing stays planted through compression poses")
+	game._update_attacks(0.26)
+	check(game.boss_attack == "fan_windup", "next attack waits until landing finishes")
+	var new_frames_valid: bool = true
+	var new_signatures: Dictionary = {}
+	for tex in game.MOTION_WALK + game.MOTION_IDLE + game.MOTION_CALM:
+		var sprite: Image = tex.get_image()
+		new_frames_valid = new_frames_valid and tex.get_size() == Vector2(160,192) and sprite.get_used_rect().end.y == 192
+		new_signatures[hash(sprite.get_data())] = true
+	check(new_frames_valid and new_signatures.size() == 32, "new poses are distinct and share canvas and foot baseline")
+	game.ending_clock = -1.0
+	check(game.MOTION_WALK.size() == 8 and game.MOTION_IDLE.size() == 8 and game.MOTION_CALM.size() == 16, "walk idle and calm sequences load")
+	check(game._joined_pose(game.MOTION_BREATH, 15) == game._joined_pose(game.MOTION_JUMP, 15) and game._joined_pose(game.MOTION_JUMP, 15) == game.MOTION_IDLE[0], "breath and landing share exact neutral endpoint")
+	game._set_boss_state("approach")
+	game.boss_x = 690
+	game._update_attacks(0.3)
+	check(game._boss_texture() in game.MOTION_WALK and game.boss_attack == "approach", "walking uses the new matching frame set")
+	game._update_attacks(0.2)
+	check(game.boss_attack == "approach", "walk completes its closing steps before next attack")
+	game._set_boss_state("fan_firing")
+	game.boss_timer = 0.25
+	var before_ending: Texture2D = game._boss_texture()
+	game.boss_hp = 1
+	game._hit_boss(1)
+	check(game._boss_texture() == before_ending, "victory starts on the exact interrupted pose")
+	game._advance_ending_motion(game.ending_tail_duration + 0.8)
+	check(game._boss_texture() in game.MOTION_CALM, "ending plays the drawn calming gesture")
+	game._advance_ending_motion(3.0)
+	check(game._boss_texture() in game.MOTION_IDLE, "ending settles into matching breathing loop")
+	game.combat_sounds.stop_all()
+	game.walk.stop_audio()
+	await create_timer(0.3).timeout
 	game.queue_free()
 	await process_frame
 	print("Chapter 3 fox boss: %d passed, %d failed" % [passed, failed])
