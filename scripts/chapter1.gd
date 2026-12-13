@@ -8,7 +8,9 @@ const FLOOR_Y = 429.0
 const WALK_SPEED := 120.0
 const SAVE_PATH = "user://chapter1_memory.cfg"
 # Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
-const MAX_RESOLVE = 10
+const MAX_RESOLVE = 16
+const OPENING_ATTACKS := ["diagonal_cast", "wrap", "dash_prepare", "cast"]
+var opening_step: int = 0
 const NEXT_CHAPTER := "res://chapter2.tscn"
 const RIGHT_EXIT_X := 925.0
 const BODY_GAP := 84.0
@@ -520,6 +522,7 @@ func retry():
 	attack_number = 0
 	last_boss_attack = ""
 	skill_sets.reset()
+	opening_step = 0
 	ground_attacks = 0
 	recovery_duration = 1.6
 	rest_duration = 1.0
@@ -731,15 +734,15 @@ func separate_after_hit(dash_active: bool = false) -> void:
 	separate_bodies(HIT_GAP, side, 0.65)
 
 func respond_to_ground_hit() -> void:
-	if phase != "battle" or boss.y < FLOOR_Y - 10.0 or boss_state not in ["rest", "recover", "land", "cast", "volley", "diagonal_cast", "release"]:
+	if phase != "battle" or boss.y < FLOOR_Y - 10.0 or boss_state not in ["rest", "recover"]:
 		return
 	ground_hit_count = ground_hit_count + 1 if battle_time - last_ground_hit <= 1.05 else 1
 	last_ground_hit = battle_time
-	if ground_hit_count >= 2:
+	if ground_hit_count >= 3:
 		var away := signf(boss.x - player.x)
 		if away == 0.0:
 			away = -float(facing)
-		var retreat: float = clampf(boss.x + away * 110.0, 95.0, 865.0)
+		var retreat: float = clampf(boss.x + away * 75.0, 95.0, 865.0)
 		# At a wall, lift off in place rather than bulldozing the player sideways.
 		if absf(retreat - boss.x) < 55.0:
 			retreat = boss.x
@@ -802,7 +805,7 @@ func update_boss(dt):
 	boss_time += dt
 	match boss_state:
 		"sidestep":
-			boss.x = move_toward(boss.x, evasion_target_x, 360.0 * dt)
+			boss.x = move_toward(boss.x, evasion_target_x, 220.0 * dt)
 			if boss_time >= .38:
 				enter_boss_state("rest")
 		"rest":
@@ -811,7 +814,12 @@ func update_boss(dt):
 			boss_direction = -1 if player.x < boss.x else 1
 			if boss_time >= rest_duration:
 				boss_direction = -1 if player.x < boss.x else 1
-				var chosen: String = skill_sets.next() if use_sets() else choose_boss_attack()
+				var chosen: String
+				if use_sets() and opening_step < OPENING_ATTACKS.size():
+					chosen = OPENING_ATTACKS[opening_step]
+					opening_step += 1
+				else:
+					chosen = skill_sets.next() if use_sets() else choose_boss_attack()
 				last_boss_attack = chosen
 				ground_attacks = 0 if chosen == "wrap" else ground_attacks + 1
 				enter_boss_state(chosen)
@@ -945,7 +953,7 @@ func _hero_move_hit(amount: int) -> void:
 		return
 	resolve = maxi(0, resolve - amount)
 	hit_position = Vector2(lerpf(player.x, boss.x, 0.7), player.y - 40.0)
-	trigger_impact()
+	trigger_impact(amount)
 	if resolve <= 0:
 		fall_then_win()
 	else:
@@ -1445,9 +1453,9 @@ func extension_at(remaining: float) -> float:
 		return 1.0
 	return 1.0-smoothstep(0.18,0.34,elapsed)
 
-func trigger_impact():
+func trigger_impact(amount: int = 1):
 	var final_blow: bool = resolve <= 0
-	popups.append({"at": boss + Vector2(randf_range(-18.0, 18.0), -128.0), "text": "-1", "age": 0.0})
+	popups.append({"at": boss + Vector2(randf_range(-18.0, 18.0), -128.0), "text": "-%d" % amount, "age": 0.0})
 	hit_fx.burst(hit_position, attack_facing, final_blow)
 	bloom.burst(hit_position, BLOOM.SILK, 26 if final_blow else 12, 360.0, Vector2(attack_facing, -0.45))
 	cotton.burst(hit_position + Vector2(attack_facing * 10, 0), 58.0 if final_blow else 34.0)

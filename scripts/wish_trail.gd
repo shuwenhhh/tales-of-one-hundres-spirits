@@ -1,16 +1,6 @@
 extends Node2D
 
-# What only Xiaoyu can see in a stage. Nothing shows until a spirit's strength
-# is spent. Then faint glimmers mark clues she can look at with E, and she has
-# to work out what its wish was. Each clue she has read rules out one wrong
-# guess. The right guess hears the wish and leaves a whole piece of lantern paper; a wrong
-# one leaves a torn piece, which mends if she comes back and answers rightly.
-# The move is taught either way. The piece waits somewhere she has to jump to.
-# In the last chapter, four pieces make the sky lantern that opens the closing
-# story. Everything it says is said in the same box as the chapters' dialogue,
-# at the bottom of the screen; what a wish says is read in the pack.
-# Chapters only add this node; it reads their state and never changes the fight.
-
+# After the dialogue, clues remain optional and the lantern piece can be collected.
 const WISHES := preload("res://scripts/wishes.gd")
 const LANG := preload("res://scripts/lang.gd")
 const DIALOGUE := preload("res://scripts/dialogue_box.gd")
@@ -30,8 +20,6 @@ var announced := false
 var found: Array = []
 var owned: Array = []
 var heard: Array = []
-# The fight is over and she has not answered yet.
-var asking := false
 # Lines waiting to be said, each [who, what], and how long the first has left.
 var lines: Array = []
 var line_time := 0.0
@@ -92,28 +80,6 @@ func tell(who: String, what: String) -> void:
 		line_time = LINE_TIME
 	lines.append([who, what])
 
-# Which answers the clues she has read have ruled out.
-func ruled_out(answer: int) -> bool:
-	return answer > 0 and ("%d_%d" % [chapter, answer - 1]) in found
-
-func answer(choice: int) -> void:
-	asking = false
-	var friend := LANG.t(entry()["friend"])
-	if choice == 0:
-		heard.append(chapter)
-		WISHES.add_to_list("heard", chapter)
-		tell(friend, LANG.t(entry()["farewell"]))
-		tell(LANG.t("心愿 · ") + friend, LANG.t(entry()["wish"]))
-	else:
-		tell(friend, LANG.t(entry()["missed"]))
-		tell(LANG.t("心愿 · ") + friend, LANG.t("没能听懂它的心愿。留下的灯纸裂了一道。"))
-	if chapter in owned:
-		tell(LANG.t("心愿 · ") + friend, LANG.t("灯纸上的裂纹合上了。") if choice == 0 else LANG.t("多找找线索，再来见它一次。"))
-		return
-	if entry()["gift"] != "":
-		tell(LANG.t("学会了 ") + LANG.t(entry()["gift"]), LANG.t(entry()["gift_note"]))
-	tell(LANG.t("小语看见"), LANG.t("有什么东西在亮着。去把它拾起来。"))
-
 func _process(delta: float) -> void:
 	if not active or bool(host.get("paused")):
 		return
@@ -129,11 +95,14 @@ func _process(delta: float) -> void:
 		if not announced:
 			announced = true
 			WISHES.understand(chapter)
-			asking = chapter not in heard
-			if asking:
-				tell(LANG.t(entry()["friend"]), LANG.t("它不再动手了，可手里还攥着一个心愿。"))
-				tell(LANG.t("小语看见"), LANG.t("四处亮起了别人看不见的东西。走过去按 E 看一看，再推断它的心愿。"))
-		if not asking and chapter not in owned and (hero() + Vector2(0, -34)).distance_to(shard_at()) < 34.0:
+			if chapter not in heard:
+				heard.append(chapter)
+				WISHES.add_to_list("heard", chapter)
+				if entry()["gift"] != "":
+					tell(LANG.t("学会了 ") + LANG.t(entry()["gift"]), LANG.t(entry()["gift_note"]))
+			if chapter not in owned:
+				tell(LANG.t("小语看见"), LANG.t("有什么东西在亮着。去把它拾起来。"))
+		if chapter not in owned and (hero() + Vector2(0, -34)).distance_to(shard_at()) < 34.0:
 			owned.append(chapter)
 			WISHES.add_to_list("fragments", chapter)
 			take_time = 1.2
@@ -154,13 +123,6 @@ func speak() -> void:
 		elif clue_time > 0.0:
 			who = LANG.t("小语看见")
 			what = LANG.t(entry()["clues"][clue_shown][1])
-		elif asking:
-			who = LANG.t("%s的心愿是什么？") % LANG.t(entry()["friend"])
-			var order: Array = entry()["order"]
-			for slot in 3:
-				var row := "%d    %s" % [slot + 1, LANG.t(entry()["answers"][order[slot]])]
-				what += ("[color=#77747f][s]%s[/s][/color]" % row if ruled_out(order[slot]) else row) + "\n"
-			what += "[font_size=13][color=#a9a39a]%s[/color][/font_size]" % (LANG.t("线索 %d / 2 · 每读到一条线索，就划掉一个不对的猜测") % WISHES.clues_found(chapter))
 		elif chapter == 4 and won():
 			who = LANG.t("心愿碎片  %d / 4") % owned.size()
 			what = LANG.t("孔明灯糊好了。按 N，带它去放飞。") if owned.size() >= 4 else LANG.t("还差 %d 片灯纸。回到之前的地方找找。") % (4 - owned.size())
@@ -185,18 +147,6 @@ func speak() -> void:
 		box.body_label.visible_characters = -1
 		box._fit_height.call_deferred()
 	box.queue_redraw()
-
-# The number keys belong to the answer while it is being asked.
-func _input(event: InputEvent) -> void:
-	if not active or not asking or not event is InputEventKey or not event.pressed or event.echo or quiet():
-		return
-	var slot: int = [KEY_1, KEY_2, KEY_3].find(event.physical_keycode)
-	if slot < 0 or not lines.is_empty() or clue_time > 0.0:
-		return
-	get_viewport().set_input_as_handled()
-	var choice: int = entry()["order"][slot]
-	if not ruled_out(choice):
-		answer(choice)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not active or not event is InputEventKey or not event.pressed or event.echo or quiet():
@@ -245,7 +195,7 @@ func _draw() -> void:
 			draw_string(FONT, at + Vector2(1, 1), LANG.t("[E] 看一看"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0, 0, 0, 0.7))
 			draw_string(FONT, at, LANG.t("[E] 看一看"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("efd9a0"))
 	# The piece of lantern paper, waiting to be picked up.
-	if won() and not asking and chapter not in owned:
+	if won() and chapter not in owned:
 		var at := shard_at()
 		var pulse := 0.6 + 0.4 * sin(clock * 3.0)
 		draw_circle(at, 24.0 + 4.0 * pulse, Color(1.0, 0.85, 0.55, 0.1 + 0.08 * pulse))

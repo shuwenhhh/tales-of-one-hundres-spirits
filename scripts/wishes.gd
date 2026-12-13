@@ -103,9 +103,13 @@ static func add_to_list(key: String, entry: Variant) -> void:
 static func fragments() -> Array:
 	return saved_list("fragments")
 
-# Wishes she answered rightly. A fragment whose wish was not heard is cracked.
+# Older saves can contain torn pieces from the former quiz.
 static func heard() -> Array:
-	return saved_list("heard")
+	var result: Array = saved_list("heard")
+	for chapter in fragments():
+		if chapter not in result:
+			result.append(chapter)
+	return result
 
 static func clue_read(chapter: int, index: int) -> bool:
 	return ("%d_%d" % [chapter, index]) in saved_list("clues")

@@ -37,12 +37,8 @@ const PARTS := {
 		[255, 372, 662, 420, 2, RIPPLE], [215, 240, 275, 268, 0, TWINKLE], [600, 288, 650, 308, 0, TWINKLE],
 	],
 	3: [
-		[26, 92, 104, 238, 7, SWING], [312, 58, 392, 198, 8, SWING], [226, 168, 268, 242, 5, SWING],
-		[266, 232, 300, 292, 5, SWING], [342, 212, 380, 270, 5, SWING], [806, 92, 872, 202, 8, SWING],
-		[898, 18, 960, 162, 6, SWING], [740, 220, 774, 278, 5, SWING], [832, 202, 860, 252, 4, SWING],
-		[153, 128, 192, 238, 5, FLUTTER], [316, 268, 337, 322, 4, FLUTTER], [863, 243, 887, 302, 4, FLUTTER], [913, 248, 942, 307, 4, FLUTTER],
-		[358, 290, 400, 348, 6, BOB], [634, 256, 676, 316, 6, BOB], [704, 172, 746, 232, 6, BOB], [800, 274, 844, 330, 6, BOB],
-		[128, 292, 232, 328, 0, TWINKLE],
+		[64, 99, 141, 282, 4, SWING], [870, 92, 940, 250, 3.6, SWING],
+		[199, 194, 236, 273, 2, SWING], [810, 215, 845, 289, 2.2, SWING],
 	],
 	4: [
 		[210, 12, 270, 120, 6, SWING], [333, 10, 384, 94, 6, SWING], [456, 4, 534, 114, 7, SWING],
@@ -64,11 +60,10 @@ const LIGHTS := {
 		[596, 348, 30, Color("ffd9ec"), "lotus"], [325, 360, 26, Color("ffd9ec"), "lotus"],
 		[228, 346, 40, Color("ffc76a"), "flame"], [690, 360, 40, Color("ffc76a"), "flame"], [100, 466, 44, Color("ffc76a"), "flame"],
 		[818, 452, 44, Color("ffc76a"), "flame"], [775, 386, 36, Color("ffc76a"), "flame"]],
-	3: [[762, 70, 104, Color("e6efff"), "moon"], [378, 326, 30, Color("6fb6ff"), "wisp"], [655, 292, 30, Color("6fb6ff"), "wisp"],
-		[725, 206, 30, Color("6fb6ff"), "wisp"], [822, 308, 30, Color("6fb6ff"), "wisp"],
-		[299, 378, 38, Color("ffd07a"), "flame"], [393, 402, 28, Color("ffd07a"), "flame"], [641, 402, 28, Color("ffd07a"), "flame"],
-		[728, 378, 38, Color("ffd07a"), "flame"], [915, 367, 40, Color("ffd07a"), "flame"],
-		[65, 158, 62, Color("ff6a3a"), "flame"], [350, 120, 62, Color("ff6a3a"), "flame"], [838, 142, 56, Color("ff6a3a"), "flame"]],
+	3: [[755, 71, 74, Color("ffdebf"), "moon"],
+		[103, 173, 56, Color("ff793a"), "flame"], [906, 152, 53, Color("ff793a"), "flame"],
+		[218, 223, 25, Color("ff7742"), "flame"], [828, 243, 24, Color("ff7742"), "flame"],
+		[188, 309, 54, Color("ffbd65"), "flame"], [916, 365, 27, Color("ffd07a"), "flame"]],
 	4: [[700, 65, 76, Color("fff0c8"), "moon"], [240, 55, 56, Color("ffd27a"), "flame"], [357, 52, 50, Color("7ad8ff"), "flame"],
 		[495, 45, 66, Color("ff8a5a"), "flame"], [630, 28, 60, Color("ffd27a"), "flame"], [762, 30, 54, Color("ff8a5a"), "flame"],
 		[55, 218, 46, Color("ffc27a"), "flame"], [818, 255, 46, Color("ffc27a"), "flame"]],
@@ -100,7 +95,7 @@ static func backdrop(chapter: int, shade := 0.0) -> Sprite2D:
 	sprite.texture = layer("stage", chapter)
 	sprite.centered = false
 	sprite.scale = Vector2(960.0 / sprite.texture.get_width(), 540.0 / sprite.texture.get_height())
-	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if chapter == 3 else CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.z_index = -1
 	sprite.material = motion_material(chapter, shade)
 	return sprite
@@ -112,10 +107,12 @@ uniform int total = 0;
 uniform vec4 areas[40];
 uniform vec4 moves[40];
 uniform float gust = 0.0;
+uniform bool lanterns = false;
 uniform float shade = 0.0;
 void fragment() {
 	vec2 at = UV * vec2(960.0, 540.0);
 	vec2 shift = vec2(0.0);
+	float pulse = 0.0;
 	float sparkle = 0.0;
 	for (int i = 0; i < total; i++) {
 		vec4 area = areas[i];
@@ -126,7 +123,14 @@ void fragment() {
 		float side = smoothstep(0.0, 0.16, min(across, 1.0 - across));
 		float wind = 1.0 + 1.4 * abs(gust);
 		if (move.w < 0.5) {
-			shift.x += move.x * pow(down, 1.2) * sin(TIME * move.y + move.z) * side * wind;
+			float sway = move.x * pow(down, 1.2) * sin(TIME * move.y + move.z) * side * wind;
+			if (lanterns) {
+				// Keep the branch fixed and fade motion out below the tassel.
+				sway *= 1.0 - smoothstep(0.9, 1.0, down);
+				pulse = side * smoothstep(0.15, 0.32, down) * (1.0 - smoothstep(0.52, 0.72, down))
+					* (0.08 * sin(TIME * 1.9 + move.z) + 0.035 * sin(TIME * 3.7 + move.y));
+			}
+			shift.x += sway;
 		} else if (move.w < 1.5) {
 			shift.x += move.x * down * sin(TIME * move.y - at.y * 0.11 + move.z) * side * wind;
 		} else if (move.w < 2.5) {
@@ -137,7 +141,9 @@ void fragment() {
 			sparkle = 1.0;
 		}
 	}
-	vec4 colour = texture(TEXTURE, (at - floor(shift + 0.5)) / vec2(960.0, 540.0));
+	vec2 offset = lanterns ? shift : floor(shift + 0.5);
+	vec4 colour = texture(TEXTURE, (at - offset) / vec2(960.0, 540.0));
+	colour.rgb *= 1.0 + pulse * smoothstep(0.04, 0.32, colour.r - colour.b);
 	if (sparkle > 0.5 && colour.r > 0.5 && colour.r > colour.b * 1.2) {
 		vec2 cell = floor(at / 3.0);
 		float pick = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
@@ -171,6 +177,7 @@ void fragment() {
 	material.set_shader_parameter("total", total)
 	material.set_shader_parameter("areas", areas)
 	material.set_shader_parameter("moves", moves)
+	material.set_shader_parameter("lanterns", chapter == 3)
 	material.set_shader_parameter("shade", shade)
 	return material
 
@@ -205,6 +212,8 @@ static func draw_lights(canvas: CanvasItem, chapter: int) -> void:
 		var radius: float = light[2]
 		var kind: String = light[4]
 		var level := flame(now, index * 2.9 + chapter)
+		if chapter == 3:
+			level = 0.52 + 0.18 * sin(now * 1.7 + index * 2.9)
 		var strength := 0.42 * level
 		var size := radius * (0.85 + 0.25 * level)
 		if kind == "moon":

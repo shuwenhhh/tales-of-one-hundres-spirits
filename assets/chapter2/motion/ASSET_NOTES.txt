@@ -1,0 +1,26 @@
+Peach Spirit motion expansion, November 2026
+
+Generated with the built-in ImageGen tool using the existing Peach Spirit
+windup illustration for character identity and the supplied combat video
+for grounded turns, branch choreography and delayed sleeve follow-through.
+These are new drawn poses, not frames extracted from the reference video.
+
+sweep.png: 4 columns x 2 rows, 8 frames, row-major.
+Ready, coil, raise branch, maximum anticipation, sweep, follow-through,
+retract, settle. Windup 500 ms; strike 240 ms; then recovery.
+thrust.png: 3 columns x 2 rows, 6 frames, row-major.
+Ready, draw back, compress, extend, follow-through, retract.
+turn.png: 3 columns x 2 rows, 6 frames, row-major.
+Left profile through back view to right profile. Duration 360 ms.
+hurt.png: 4 columns x 1 row, 4 frames.
+Impact recoil, maximum recoil, regain balance, recover. Duration 280 ms
+after a 65 ms hit stop. Player injury uses a separate 90 ms hit stop.
+
+Art direction: silver-lavender coiled bun, three peach flowers, white wide
+sleeves, pink skirt, olive sash, blossom branch, clean cel shading, full
+figure and branch in each equal cell, consistent foot baseline, transparent
+background, no labels, no baked effects. Sleeves lag behind the hands.
+
+Runtime slices preserve cell aspect ratio at 166 pixels high and threshold
+alpha at 0.8 to match the existing crisp game rendering. Recoil takes visual
+priority over committed attacks and suppresses branch damage while shown.
