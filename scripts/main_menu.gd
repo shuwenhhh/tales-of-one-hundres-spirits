@@ -7,6 +7,10 @@ const CHINESE_FONT := preload("res://assets/chapter1/chinese.ttc")
 const ART := preload("res://assets/ui/xiaoyu_umbrella_menu_v1.png")
 const IVORY := Color("eee4d0")
 const GOLD := Color("edcd84")
+const WISHES := preload("res://scripts/wishes.gd")
+var lanterns: Array = []
+var sky: Control
+var sky_clock := 0.0
 var menu: VBoxContainer
 var overlay: ColorRect
 var modal: PanelContainer
@@ -40,6 +44,13 @@ func _ready() -> void:
 	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(cover)
 	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	WISHES.refresh()
+	lanterns = WISHES.lanterns()
+	sky = Control.new()
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky.draw.connect(_draw_lanterns)
+	add_child(sky)
+	sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var column := VBoxContainer.new()
 	add_child(column)
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -85,7 +96,25 @@ func _ready() -> void:
 	add_child(selection_marker)
 	buttons[0].grab_focus()
 
-func _process(_delta: float) -> void:
+# Sky lanterns in the painting's night sky, by the moon, with nothing written
+# on screen: a small one for each wish Xiaoyu has heard out, and a larger one
+# once the player has let their own go. What they say is read in the pack.
+const SKY_PLACES := [Vector2(0.335, 0.21), Vector2(0.42, 0.075), Vector2(0.31, 0.31), Vector2(0.4, 0.27), Vector2(0.365, 0.33)]
+
+func _draw_lanterns() -> void:
+	var scale_by := sky.size.y / 540.0
+	for slot in 5:
+		var up: bool = not lanterns.is_empty() if slot == 4 else WISHES.cleared(slot + 1)
+		if not up:
+			continue
+		var place: Vector2 = SKY_PLACES[slot] * sky.size
+		place += Vector2(sin(sky_clock * 0.35 + slot * 1.9) * 6.0, sin(sky_clock * 0.55 + slot * 1.3) * 8.0) * scale_by
+		var glow := 0.86 + 0.14 * sin(sky_clock * 1.9 + slot * 2.1)
+		WISHES.draw_waymark(sky, place, (9.5 if slot == 4 else 6.5) * scale_by, [1, 2, 3, 4], glow)
+
+func _process(delta: float) -> void:
+	sky_clock += delta
+	sky.queue_redraw()
 	var focused := get_viewport().gui_get_focus_owner()
 	selection_marker.visible = not overlay.visible and focused in buttons
 	if selection_marker.visible:

@@ -23,9 +23,9 @@ const BOSS_MIN_X := 110.0
 const BOSS_MAX_X := 850.0
 const BODY_GAP := 43.0
 # Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
-const MAX_BOSS_HP := 15
+const MAX_BOSS_HP := 18
 const MAX_PLAYER_HP := 6
-const WINDUP := 0.4
+const WINDUP := 0.36
 const FAN_SPEED := 260.0
 const FAN_SHOT_GAP := 0.28
 const GROUND_WARNING := 0.85
@@ -49,6 +49,8 @@ const Wishes := preload("res://scripts/wishes.gd")
 var inventory = preload("res://scripts/inventory_panel.gd").new()
 var combat_sounds = preload("res://scripts/combat_sounds.gd").new()
 var dialogue_box = preload("res://scripts/dialogue_box.gd").new()
+# Conversations are shown close up, as in chapter one.
+var portraits = preload("res://scripts/story_portraits.gd").new(3)
 var weather = preload("res://scripts/rain_weather.gd").new()
 
 var player := Vector2(90.0, FLOOR)
@@ -113,6 +115,29 @@ var after_lines := "battle"
 var boss_attack := "approach"
 var boss_timer := 0.0
 var pattern_index := 0
+# The beat after the last blow: the spirit goes down before anyone speaks.
+var boss_fall = preload("res://scripts/boss_fall.gd").new()
+# Qingyan's skill sets. The second half of the fight has its own, with the
+# ground fires in them.
+var calm_sets = preload("res://scripts/boss_sets.gd").new([
+	["狐步", ["dash_windup", "fan_windup", "dash_windup"]],
+	["迷踪", ["teleport_vanish", "fan_windup", "teleport_vanish"]],
+	["火扇", ["fan_windup", "fan_windup", "dash_windup"]],
+	["引路", ["teleport_vanish", "dash_windup", "fan_windup"]],
+])
+var fierce_sets = preload("res://scripts/boss_sets.gd").new([
+	["燎原", ["ground_windup", "dash_windup", "fan_windup"]],
+	["鬼火阵", ["fan_windup", "ground_windup", "fan_windup"]],
+	["红线", ["dash_windup", "dash_windup", "ground_windup"]],
+	["送客", ["fan_windup", "dash_windup", "ground_windup", "dash_windup"]],
+])
+
+# Checks run with the weighted choice they were written for; a real fight
+# draws from the skill sets. A recording can ask for the sets in test mode.
+var force_sets := false
+
+func use_sets() -> bool:
+	return force_sets or not test_mode
 var foxfires: Array[Dictionary] = []
 var fan_shots := 0
 var fan_anchor := 0.0
@@ -177,7 +202,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if paused:
 		return
 	if phase == "peace" and key == KEY_N:
-		get_tree().change_scene_to_file("res://chapter4.tscn")
+		if use_sets():
+			preload("res://scripts/interlude.gd").go(get_tree(), 4)
+		else:
+			get_tree().change_scene_to_file("res://chapter4.tscn")
 		return
 	if phase == "dialogue":
 		if key in [KEY_E, KEY_SPACE, KEY_ENTER]:
@@ -297,6 +325,8 @@ func _next_line() -> void:
 			JOURNEY.complete_chapter("res://chapter3.tscn")
 
 func _process(delta: float) -> void:
+	calm_sets.tick(delta)
+	fierce_sets.tick(delta)
 	weather.advance(delta)
 	hero_moves.tick(delta)
 	if not paused and not inventory.opened:
@@ -314,11 +344,17 @@ func _process(delta: float) -> void:
 		if turn_time >= 1.0:
 			turn_time = -1.0
 	dialogue_box.visible = phase == "dialogue" and not paused and not inventory.opened
+	portraits.tick(delta, dialogue_box.visible, boss_visible, story_face(), story_face())
 	if dialogue_box.visible and dialogue_box.advance_time(delta, Input.is_physical_key_pressed(KEY_CTRL)):
 		_next_line()
 	queue_redraw()
 
 func _physics_process(delta: float) -> void:
+	if phase == "falling":
+		player.y = move_toward(player.y, FLOOR, 520.0 * delta)
+		boss_flash = maxf(0.0, boss_flash - delta)
+		queue_redraw()
+		return
 	if paused or inventory.opened:
 		walk.stop_audio()
 		combat_sounds.stop_all()
@@ -426,7 +462,10 @@ func _start_next_attack() -> void:
 		_set_boss_state("fan_windup")
 		return
 	var attacks := ["dash_windup", "fan_windup", "ground_windup"] if boss_hp <= MAX_BOSS_HP / 2 else ["dash_windup", "fan_windup", "teleport_vanish"]
-	_set_boss_state(attacks[pattern_index % attacks.size()])
+	var chosen: String = attacks[pattern_index % attacks.size()]
+	if use_sets():
+		chosen = (fierce_sets if boss_hp <= MAX_BOSS_HP / 2 else calm_sets).next()
+	_set_boss_state(chosen)
 	if boss_attack == "ground_windup":
 		_start_ground_fires()
 	if boss_attack == "teleport_vanish":
@@ -676,7 +715,13 @@ func _hit_boss(amount: int, contact := Vector2.INF) -> void:
 		boss_timer = 0.0
 		boss_rise = 0.0
 		boss_visible = true
-		_start_ending()
+		if use_sets():
+			if not boss_fall.is_inside_tree():
+				add_child(boss_fall)
+			phase = "falling"
+			boss_fall.start(Vector2(boss_x, FLOOR - 60.0), boss_x - player.x, Color("9fd0ff"), _start_ending)
+		else:
+			_start_ending()
 
 func _damage_player(source: Vector2 = Vector2(INF, INF), unblockable := false) -> void:
 	if phase != "battle" or invincible > 0.0:
@@ -797,6 +842,9 @@ func _draw() -> void:
 	if inventory.opened:
 		return
 	SceneLayers.draw_air(self, 3)
+	if portraits.on:
+		portraits.draw(self)
+		return
 	_draw_sweep()
 	if boss_attack == "teleport_vanish":
 		for i in 12:
@@ -826,7 +874,7 @@ func _draw() -> void:
 			draw_line(Vector2(boss_x - boss_facing * 61.0, streak_y), Vector2(boss_x - boss_facing * 18.0, streak_y), Color(1.0, 0.88, 0.78, 0.5), 3.0)
 		if boss_flash > 0.0:
 			boss_texture = _white_texture(boss_texture)
-		draw_set_transform(Vector2(roundf(boss_x), roundf(FLOOR - boss_rise)), 0.0, Vector2(boss_facing, 1))
+		draw_set_transform(Vector2(roundf(boss_x), roundf(FLOOR - boss_rise)) + boss_fall.offset(), boss_fall.lean(), Vector2(boss_facing, 1) * boss_fall.sink())
 		draw_texture_rect(boss_texture, Rect2(-boss_texture.get_width() / 2.0, -boss_texture.get_height(), boss_texture.get_width(), boss_texture.get_height()), false)
 		draw_set_transform(Vector2.ZERO)
 	if boss_attack == "fan_windup":
@@ -902,6 +950,7 @@ func _draw() -> void:
 		_label("Foxfire", Vector2(405, 33), 16)
 		draw_rect(Rect2(350, 43, 260, 8), Color("382b3c"))
 		draw_rect(Rect2(350, 43, 260.0 * boss_hp / MAX_BOSS_HP, 8), FIRE_RED)
+		(fierce_sets if boss_hp <= MAX_BOSS_HP / 2 else calm_sets).draw(self, FONT, Vector2(480, 69))
 	if phase == "explore":
 		_label("Follow the red lantern into the rain", Vector2(280, 91), 16)
 	if phase == "failed":
@@ -910,3 +959,10 @@ func _draw() -> void:
 		_label("N: Chapter Four · Esc: Pause", Vector2(315, 92), 16)
 	if paused:
 		_label("Paused · Esc: Resume · Q: Main Menu", Vector2(275, 258), 22)
+	portraits.draw(self)
+
+# Which close-up drawing the two of them wear: calm, shaken as the fight nears, or afterwards.
+func story_face() -> int:
+	if boss_hp <= 0:
+		return 2
+	return 1 if after_lines == "battle" and line_index >= lines.size() - 2 else 0

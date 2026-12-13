@@ -24,8 +24,14 @@ const LINES: Array[String] = [
 	"伞妖：我来数。天上那十滴亮亮的雨，全接住才算一轮。漏了一滴，我们就从头再数。"
 ]
 
-enum Phase { WAITING, OPENING, JUMPING, TALKING, UNFURL, RAIN, REJOICE, ENDING, FINISHED }
+enum Phase { WAITING, RIDDLE, OPENING, JUMPING, TALKING, UNFURL, RAIN, REJOICE, ENDING, FINISHED }
 var phase := Phase.WAITING
+# The slip of paper on the chest: a lantern riddle. The chest opens for the
+# right answer; a wrong one is crossed out and the chest only knocks back.
+const RIDDLE := "独木撑起一片天，晴天收起雨天开。（打一物）"
+const GUESSES := ["蘑菇", "伞", "荷叶"]
+const RIDDLE_ANSWER := 1
+var crossed: Array = []
 var elapsed := 0.0
 var x := 125.0
 var facing := 1
@@ -86,6 +92,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		dash_left = 0.18
 		dash_cooldown = 0.8
 	elif phase == Phase.WAITING and in_reach() and click and BOX.grow(4).has_point(make_input_local(event).position):
+		phase = Phase.RIDDLE
+		walk.advance(0, true)
+		show_riddle()
+	elif phase == Phase.RIDDLE and key and event.physical_keycode in [KEY_1, KEY_2, KEY_3]:
+		var guess: int = [KEY_1, KEY_2, KEY_3].find(event.physical_keycode)
+		if guess != RIDDLE_ANSWER:
+			if guess not in crossed:
+				crossed.append(guess)
+				miss_audio.play()
+			show_riddle()
+			return
+		catch_audio.pitch_scale = 1.5
+		catch_audio.play()
+		dialogue.hide()
 		phase = Phase.OPENING
 		elapsed = 0
 		walk.advance(0, true)
@@ -96,6 +116,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			next_line()
 	elif phase == Phase.FINISHED and key and event.physical_keycode == KEY_R:
 		get_tree().reload_current_scene()
+
+func show_riddle() -> void:
+	dialogue.body_label.bbcode_enabled = true
+	dialogue.name_label.text = LANG.t("箱盖上贴着一张灯谜")
+	dialogue.name_label.add_theme_color_override("font_color", Color("e8d2aa"))
+	var body := LANG.t(RIDDLE) + "\n"
+	for guess in GUESSES.size():
+		var row := "%d  %s" % [guess + 1, LANG.t(GUESSES[guess])]
+		body += ("[color=#77747f][s]%s[/s][/color]" % row if guess in crossed else row) + "        "
+	if not crossed.is_empty():
+		body += "\n[font_size=14][color=#a9a39a]%s[/color][/font_size]" % LANG.t("箱子里咚咚敲了两下。好像不对。")
+	dialogue.body_label.text = body
+	dialogue.body_label.visible_characters = -1
+	dialogue.visible = true
+	dialogue._fit_height.call_deferred()
 
 func next_line() -> void:
 	line += 1
@@ -204,10 +239,16 @@ func _draw() -> void:
 		draw_line(Vector2(px,y),Vector2(px+0.35,y-6-i%5),Color(.79,.83,.94,.12),1,true)
 	draw_texture_rect(PLATE, BOX, false)
 	var pivot := Vector2(BOX.get_center().x, BOX.end.y)
-	if phase == Phase.WAITING:
+	if phase in [Phase.WAITING, Phase.RIDDLE]:
 		var angle := sin(elapsed * 20) * (0.028 + 0.018 * sin(elapsed * 4))
 		draw_set_transform(pivot, angle)
 		draw_texture_rect(CHEST, Rect2(-BOX.size.x / 2, -BOX.size.y, BOX.size.x, BOX.size.y), false)
+		# The riddle, on a slip of red paper pasted across the lid.
+		draw_set_transform(pivot + Vector2(8, -BOX.size.y + 20), angle - 0.12)
+		draw_rect(Rect2(-9, -15, 18, 30), Color("b8402f"))
+		draw_rect(Rect2(-9, -15, 18, 30), Color("e9c98a"), false, 1.0)
+		for stroke in 4:
+			draw_line(Vector2(-4, -10 + stroke * 6), Vector2(4, -10 + stroke * 6), Color("f3dca6"), 1.5)
 		draw_set_transform(Vector2.ZERO)
 	else:
 		var opening := smoothstep(0.0, 0.30, elapsed) if phase == Phase.OPENING else 1.0
@@ -243,7 +284,7 @@ func _draw() -> void:
 		if phase == Phase.FINISHED:
 			hint = "伞妖加入同行   ·   向右进入第一章"
 		elif in_reach():
-			hint = "点击晃动的木箱"
+			hint = "点击晃动的木箱，看看上面的灯谜"
 		draw_string(FONT, Vector2(0, 507), LANG.t(hint), HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color("efdfc6"))
 
 func draw_spirit(foot: Vector2, progress: float, stretch: float = 1.0) -> void:

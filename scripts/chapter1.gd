@@ -8,7 +8,7 @@ const FLOOR_Y = 429.0
 const WALK_SPEED := 120.0
 const SAVE_PATH = "user://chapter1_memory.cfg"
 # Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
-const MAX_RESOLVE = 8
+const MAX_RESOLVE = 10
 const NEXT_CHAPTER := "res://chapter2.tscn"
 const RIGHT_EXIT_X := 925.0
 const BODY_GAP := 84.0
@@ -98,6 +98,23 @@ var impact_time := 0.0
 var attack_number = 0
 var boss_rng := RandomNumberGenerator.new()
 var last_boss_attack: String = ""
+# The beat after the last blow: the spirit goes down before anyone speaks.
+var boss_fall = preload("res://scripts/boss_fall.gd").new()
+# Grandmother's skill sets: runs of her four attacks, drawn at random.
+var skill_sets = preload("res://scripts/boss_sets.gd").new([
+	["连珠丝", ["diagonal_cast", "diagonal_cast", "cast"]],
+	["穿梭", ["dash_prepare", "diagonal_cast", "dash_prepare"]],
+	["收网", ["cast", "diagonal_cast", "wrap"]],
+	["织茧", ["diagonal_cast", "dash_prepare", "wrap"]],
+	["乱丝", ["cast", "dash_prepare", "cast", "diagonal_cast"]],
+])
+
+# Checks run with the weighted choice they were written for; a real fight
+# draws from the skill sets. A recording can ask for the sets in test mode.
+var force_sets := false
+
+func use_sets() -> bool:
+	return force_sets or not test_mode
 var ground_attacks: int = 0
 var recovery_duration: float = 1.6
 var rest_duration: float = 1.0
@@ -410,6 +427,8 @@ func start_dialogue(lines: Array[String], next_phase: String):
 			JOURNEY.complete_chapter("res://chapter1.tscn", recorded)
 
 func next_line():
+	if boss_fall.busy():
+		return
 	line_index += 1
 	if line_index < dialogue.size() and dialogue[line_index] == SILK_LESSON:
 		silk_guard.enabled = true
@@ -424,6 +443,14 @@ func next_line():
 		dialogue_box.show_line(dialogue[line_index])
 	if line_index >= dialogue.size():
 		dialogue_box.hide()
+		if after_dialogue == "peace" and resolve <= 0 and use_sets():
+			# Back from the close-up to the road, through the dark.
+			if not boss_fall.is_inside_tree():
+				add_child(boss_fall)
+			boss_fall.dip(func() -> void:
+				phase = "peace"
+				unlock_memory())
+			return
 		phase = after_dialogue
 		if phase == "battle":
 			# The portrait conversation stays continuous; stand when combat begins.
@@ -439,7 +466,7 @@ func enter_next_chapter() -> void:
 	silk_guard.cancel()
 	walk.stop_audio()
 	combat_sounds.stop_all()
-	var error := TRANSITION.start(get_tree(), NEXT_CHAPTER, _chapter_transition_failed)
+	var error: Error = preload("res://scripts/interlude.gd").go(get_tree(), 2, _chapter_transition_failed) if use_sets() else TRANSITION.start(get_tree(), NEXT_CHAPTER, _chapter_transition_failed)
 	if error != OK:
 		_chapter_transition_failed(error)
 
@@ -492,6 +519,7 @@ func retry():
 	boss_time = 0
 	attack_number = 0
 	last_boss_attack = ""
+	skill_sets.reset()
 	ground_attacks = 0
 	recovery_duration = 1.6
 	rest_duration = 1.0
@@ -502,6 +530,7 @@ func retry():
 	phase = "battle"
 
 func _process(delta: float) -> void:
+	skill_sets.tick(delta)
 	weather.advance(delta)
 	hero_moves.tick(delta)
 	var frozen: bool = paused or memory_open or inventory.opened
@@ -532,6 +561,11 @@ func _physics_process(dt):
 		combat_sounds.stop_all()
 		return
 	if phase == "leaving":
+		return
+	if phase == "falling":
+		# Nothing moves but Xiaoyu coming back down, while the spirit falls.
+		player.y = move_toward(player.y, FLOOR_Y, 520.0 * dt)
+		queue_redraw()
 		return
 	silk_guard.advance(dt, phase in ["explore", "battle", "peace", "silk_lesson", "silk_reveal"])
 	if phase == "silk_lesson":
@@ -644,7 +678,7 @@ func _physics_process(dt):
 					trigger_impact()
 					separate_after_hit(dash_active)
 					if resolve <= 0:
-						win_battle()
+						fall_then_win()
 					else:
 						respond_to_ground_hit()
 					break
@@ -777,7 +811,7 @@ func update_boss(dt):
 			boss_direction = -1 if player.x < boss.x else 1
 			if boss_time >= rest_duration:
 				boss_direction = -1 if player.x < boss.x else 1
-				var chosen := choose_boss_attack()
+				var chosen: String = skill_sets.next() if use_sets() else choose_boss_attack()
 				last_boss_attack = chosen
 				ground_attacks = 0 if chosen == "wrap" else ground_attacks + 1
 				enter_boss_state(chosen)
@@ -879,7 +913,7 @@ func enter_boss_state(state: String):
 	if state == "recover":
 		recovery_duration = boss_rng.randf_range(1.05, 1.45) if previous_state == "land" else boss_rng.randf_range(.65, .95)
 	if state == "rest":
-		rest_duration = boss_rng.randf_range(.22, .42)
+		rest_duration = boss_rng.randf_range(.18, .36)
 	if state in ["recover", "air_fire"]:
 		recovery_hit = false
 
@@ -913,7 +947,7 @@ func _hero_move_hit(amount: int) -> void:
 	hit_position = Vector2(lerpf(player.x, boss.x, 0.7), player.y - 40.0)
 	trigger_impact()
 	if resolve <= 0:
-		win_battle()
+		fall_then_win()
 	else:
 		respond_to_ground_hit()
 
@@ -924,7 +958,7 @@ func _silk_counter_boss() -> void:
 	hit_position = silk_guard.center(player)
 	trigger_impact()
 	if resolve <= 0:
-		win_battle()
+		fall_then_win()
 	else:
 		respond_to_ground_hit()
 
@@ -963,6 +997,18 @@ func update_bullets(dt):
 				return
 		elif b.life <= 0 or b.pos.y > FLOOR_Y or b.pos.x < -30 or b.pos.x > 990 or b.pos.y < -40:
 			bullets.remove_at(i)
+
+func fall_then_win() -> void:
+	if not use_sets():
+		win_battle()
+		return
+	if not boss_fall.is_inside_tree():
+		add_child(boss_fall)
+	bullets.clear()
+	boss.y = FLOOR_Y
+	boss_state = "rest"
+	phase = "falling"
+	boss_fall.start(boss + Vector2(0, -58), boss.x - player.x, Color("e9e2ff"), win_battle)
 
 func win_battle():
 	bullets.clear()
@@ -1112,7 +1158,7 @@ func _draw():
 			pose = 4
 		elif boss_state == "land" or (boss_state == "recover" and boss_time < 0.5):
 			pose = 5
-	world_transform(boss + Vector2(attack_facing * 9 * recoil / 0.18, bob), -attack_facing * 0.045 * recoil/0.18, Vector2(-1 if boss_direction > 0 else 1, 1))
+	world_transform(boss + Vector2(attack_facing * 9 * recoil / 0.18, bob) + boss_fall.offset(), -attack_facing * 0.045 * recoil/0.18 + boss_fall.lean(), Vector2(-1 if boss_direction > 0 else 1, 1) * boss_fall.sink())
 	# One shared scale preserves the head size while dash/landing change the silhouette.
 	# Pixel poses are already at the shared 0.32 scale; draw 1:1 on whole pixels.
 	var size: Vector2 = boss_frames[pose].get_size()
@@ -1172,6 +1218,7 @@ func _draw():
 		words("Grandmother's Grief", Vector2(420, 34), 16)
 		draw_rect(Rect2(350, 44, 260, 8), Color("273145"))
 		draw_rect(Rect2(350, 44, 260 * maxf(0, resolve) / MAX_RESOLVE, 8), Color("bfbbc8"))
+		skill_sets.draw(self, font, Vector2(480, 70))
 	if phase == "peace" and absf(player.x - boss.x) < 110:
 		words("[E] Listen", boss + Vector2(-35, -136), 16, Color("efd9a0"))
 	if phase == "failed":

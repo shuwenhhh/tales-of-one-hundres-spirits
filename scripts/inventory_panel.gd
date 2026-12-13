@@ -13,6 +13,9 @@ var header: Label
 var content: HBoxContainer
 var page_hint: Label
 var fragments: Array = []
+var heard_wishes: Array = []
+# The panel chosen on the wish page: 0-3, 4 for the flame, -1 for none.
+var chosen := -1
 var opened: bool = false
 var item_button: Button
 var item_art: TextureRect
@@ -141,6 +144,7 @@ func present(unlocked: bool) -> void:
 	rules.text = LANG.t("防御正面攻击\n反弹迎面弹幕\n\n仅短暂生效，收伞后稍歇再用。\n背后仍会受到伤害" if unlocked else "挥动雨伞进行攻击。")
 	WISHES.refresh()
 	fragments = WISHES.fragments()
+	heard_wishes = WISHES.heard()
 	opened = true
 	show()
 	turn_to(0)
@@ -149,9 +153,10 @@ func present(unlocked: bool) -> void:
 
 func turn_to(next: int) -> void:
 	page = next
+	chosen = -1
 	content.visible = page == 0
 	header.text = LANG.t("随身之物" if page == 0 else "心愿")
-	page_hint.text = LANG.t("A / D · 翻到心愿" if page == 0 else "A / D · 翻回随身之物")
+	page_hint.text = LANG.t("A / D · 翻到心愿" if page == 0 else "A / D · 翻回随身之物    W / S · 选灯纸")
 	if page == 0:
 		item_button.grab_focus()
 	queue_redraw()
@@ -169,6 +174,10 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_TAB]:
 			turn_to(1 - page)
+			get_viewport().set_input_as_handled()
+		elif page == 1 and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_W, KEY_S, KEY_UP, KEY_DOWN]:
+			chosen = posmod(chosen + (1 if event.physical_keycode in [KEY_S, KEY_DOWN] else -1), 5) if chosen >= 0 else 0
+			queue_redraw()
 			get_viewport().set_input_as_handled()
 		elif not event.is_action(&"ui_focus_next") and not event.is_action(&"ui_focus_prev") and not event.is_action(&"ui_accept") and not event.is_action(&"ui_up") and not event.is_action(&"ui_down"):
 			get_viewport().set_input_as_handled()
@@ -191,34 +200,83 @@ func _draw() -> void:
 			var direction := Vector2(1 if corner.x < rect.get_center().x else -1, 1 if corner.y < rect.get_center().y else -1)
 			draw_polyline(PackedVector2Array([corner + Vector2(direction.x * 8, 0), corner, corner + Vector2(0, direction.y * 8)]), color, 1, true)
 
-# The wish list: one row for each spirit, and the waymark their fragments make.
+# The wish page: the sky lantern her fragments make. Nothing is written on the
+# page until a panel is chosen, by clicking it or with W / S; the fifth thing to
+# choose is the flame, which holds the wish the player wrote themselves.
+func lantern_centre() -> Vector2:
+	return Vector2(size.x * 0.3, size.y * 0.47)
+
+func lantern_radius() -> float:
+	return size.y * 0.2
+
+func _gui_input(event: InputEvent) -> void:
+	if page != 1 or not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var centre := lantern_centre()
+	var radius := lantern_radius()
+	if event.position.distance_to(centre + Vector2(0, radius * 1.24)) < radius * 0.3:
+		chosen = 4
+	else:
+		var down: float = (event.position.y - (centre.y - radius * 1.34)) / (radius * 2.44)
+		var across: float = (event.position.x - centre.x) / WISHES.lantern_half(radius, clampf(down, 0.0, 1.0))
+		chosen = clampi(int((across + 1.0) * 2.0), 0, 3) if down >= 0.0 and down <= 1.0 and absf(across) <= 1.0 else -1
+	accept_event()
+	queue_redraw()
+
 func _draw_wishes() -> void:
 	var font := get_theme_default_font()
-	var left := size.x * 0.1
-	var width := size.x * 0.56
-	var top := size.y * 0.2
-	var row := size.y * 0.155
-	draw_string(font, Vector2(left, top - 14.0), LANG.t("小语看得见别人看不见的东西。听懂一个心愿，就留下一片碎片。"), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.8, 15, Color(IVORY, 0.7))
-	for chapter in [1, 2, 3, 4]:
+	var centre := lantern_centre()
+	var radius := lantern_radius()
+	WISHES.draw_waymark(self, centre, radius, fragments, 1.0, heard_wishes)
+	# The chosen panel is ringed; the flame is ringed when it is the one chosen.
+	if chosen >= 0 and chosen < 4:
+		var ring := PackedVector2Array()
+		var left := chosen * 0.5 - 1.0
+		for step in 9:
+			ring.append(WISHES.lantern_point(centre, radius, left, step / 8.0))
+		for step in 9:
+			ring.append(WISHES.lantern_point(centre, radius, left + 0.5, 1.0 - step / 8.0))
+		ring.append(ring[0])
+		draw_polyline(ring, Color("ffe7a8"), 2.5, true)
+	elif chosen == 4:
+		draw_arc(centre + Vector2(0, radius * 1.24), radius * 0.26, 0.0, TAU, 32, Color("ffe7a8"), 2.0, true)
+	if fragments.size() < 4:
+		draw_circle(centre + Vector2(0, radius * 1.24), radius * 0.07, Color(IVORY, 0.25))
+	draw_string(font, Vector2(centre.x - 150.0, centre.y + radius * 1.72), LANG.t("心愿碎片  %d / 4") % fragments.size(), HORIZONTAL_ALIGNMENT_CENTER, 300.0, 17, Color(IVORY, 0.85))
+	draw_line(Vector2(size.x * .51, size.y * .20), Vector2(size.x * .51, size.y * .80), Color(IVORY, .3), 1)
+	var left_edge := size.x * 0.56
+	var width := size.x * 0.33
+	var top := size.y * 0.27
+	if chosen < 0:
+		draw_multiline_string(font, Vector2(left_edge, top + 60.0), LANG.t("每听懂一个心愿，就留下一片灯纸。\n四片糊成一盏孔明灯。\n\n点一片灯纸，看看上面写了什么。"), HORIZONTAL_ALIGNMENT_LEFT, width, 17, -1, Color(IVORY, 0.6))
+		return
+	var name := ""
+	var rows: Array = []
+	if chosen == 4:
+		name = LANG.t("灯芯")
+		var own: Array = WISHES.lanterns()
+		var written: String = str(own[own.size() - 1]) if not own.is_empty() else ""
+		rows.append([written if written != "" else LANG.t("这里留给你自己的心愿。\n等四片灯纸糊好了，再写上去。"), 19, Color("e6c895") if written != "" else Color(IVORY, 0.55)])
+	else:
+		var chapter := chosen + 1
 		var entry: Dictionary = WISHES.ENTRIES[chapter]
-		var y: float = top + 22.0 + (chapter - 1) * row
-		var met: bool = JOURNEY.has_met(WISHES.SCENES[chapter])
+		var met: bool = JOURNEY.has_met(WISHES.SCENES[chapter]) or WISHES.cleared(chapter)
 		var known: bool = WISHES.cleared(chapter)
-		var held: bool = chapter in fragments
-		WISHES.draw_quarter(self, Vector2(left + 10.0, y + 30.0), 22.0, chapter - 1, held)
-		var text_at := left + 52.0
-		draw_string(font, Vector2(text_at, y + 18.0), LANG.t(entry["friend"]) if met else "？？？", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, IVORY if met else Color(IVORY, 0.45))
-		var wish := LANG.t(entry["wish"]) if known else LANG.t("还没有听懂它的心愿。")
-		draw_string(font, Vector2(text_at, y + 42.0), wish, HORIZONTAL_ALIGNMENT_LEFT, width - 52.0, 16, Color("e6c895") if known else Color(IVORY, 0.45))
-		var notes := LANG.t("线索 %d / 2") % WISHES.clues_found(chapter)
+		name = LANG.t(entry["friend"]) if met else "？？？"
+		if chapter in heard_wishes:
+			rows.append([LANG.t(entry["wish"]), 20, Color("e6c895")])
+		elif known:
+			rows.append([LANG.t("没能听懂。多找找线索，再去见它一次。"), 18, Color(IVORY, 0.6)])
+		else:
+			rows.append([LANG.t("还没有听懂它的心愿。"), 18, Color(IVORY, 0.5)])
 		if known and entry["gift"] != "":
-			notes += "    " + LANG.t("学会了 ") + LANG.t(entry["gift"])
-		if known and not held:
-			notes += "    " + LANG.t("碎片还留在那里")
-		draw_string(font, Vector2(text_at, y + 62.0), notes, HORIZONTAL_ALIGNMENT_LEFT, width - 52.0, 13, Color(IVORY, 0.6))
-		draw_line(Vector2(left, y + 74.0), Vector2(left + width, y + 74.0), Color(IVORY, 0.14), 1)
-	var centre := Vector2(size.x * 0.82, size.y * 0.46)
-	WISHES.draw_waymark(self, centre, 66.0, fragments)
-	draw_string(font, Vector2(centre.x - 120.0, centre.y + 104.0), LANG.t("心愿碎片  %d / 4") % fragments.size(), HORIZONTAL_ALIGNMENT_CENTER, 240.0, 18, IVORY)
-	var closing := LANG.t("四片合成了一枚引路符。") if fragments.size() >= 4 else LANG.t("集齐四片，才能去往下一处。")
-	draw_string(font, Vector2(centre.x - 160.0, centre.y + 130.0), closing, HORIZONTAL_ALIGNMENT_CENTER, 320.0, 13, Color("e6c895"))
+			rows.append([LANG.t("学会了 ") + LANG.t(entry["gift"]), 21, Color("e6c895")])
+			rows.append([LANG.t(entry["gift_note"]), 16, Color(IVORY, 0.8)])
+		rows.append([LANG.t("线索 %d / 2") % WISHES.clues_found(chapter), 15, Color(IVORY, 0.6)])
+		if known and chapter not in fragments:
+			rows.append([LANG.t("这片灯纸还留在那里。"), 15, Color(IVORY, 0.6)])
+	draw_string(font, Vector2(left_edge, top), name, HORIZONTAL_ALIGNMENT_LEFT, width, 28, IVORY)
+	var y := top + 44.0
+	for row in rows:
+		draw_multiline_string(font, Vector2(left_edge, y), row[0], HORIZONTAL_ALIGNMENT_LEFT, width, row[1], -1, row[2])
+		y += font.get_multiline_string_size(row[0], HORIZONTAL_ALIGNMENT_LEFT, width, row[1]).y + 16.0

@@ -8,7 +8,7 @@ const FLOOR := 438.0
 const WALK_SPEED := 120.0
 const BOSS_X := 828.0
 # Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
-const MAX_BOSS_HP := 18
+const MAX_BOSS_HP := 21
 const MAX_PLAYER_HP := 6
 const FIRE_RED := Color("d94132")
 var girl: Array[Texture2D] = []
@@ -24,6 +24,8 @@ const Wishes := preload("res://scripts/wishes.gd")
 var inventory = preload("res://scripts/inventory_panel.gd").new()
 var combat_sounds = preload("res://scripts/combat_sounds.gd").new()
 var dialogue_box = preload("res://scripts/dialogue_box.gd").new()
+# Conversations are shown close up, as in chapter one.
+var portraits = preload("res://scripts/story_portraits.gd").new(4)
 var weather = preload("res://scripts/rain_weather.gd").new()
 
 var player := Vector2(90.0, FLOOR)
@@ -59,6 +61,24 @@ var lines: Array[String] = []
 var line_index := 0
 var after_lines := "battle"
 var mood := 0
+# The beat after the last blow: the spirit goes down before anyone speaks.
+var boss_fall = preload("res://scripts/boss_fall.gd").new()
+# The Lantern Spirit's skill sets: runs of its three faces (0 rolling, 1
+# bouncing, 2 rushing).
+var skill_sets = preload("res://scripts/boss_sets.gd").new([
+	["走马灯", ["0", "1", "2"]],
+	["滚灯", ["0", "2", "0"]],
+	["跳灯", ["1", "2", "1"]],
+	["变脸", ["2", "1", "0", "2"]],
+	["乱灯", ["2", "2", "1"]],
+])
+
+# Checks run with the weighted choice they were written for; a real fight
+# draws from the skill sets. A recording can ask for the sets in test mode.
+var force_sets := false
+
+func use_sets() -> bool:
+	return force_sets or not test_mode
 var stage := "warning"
 var elapsed := 0.0
 var direction := -1
@@ -248,6 +268,7 @@ func _next_line() -> void:
 	elif not test_mode:
 		JOURNEY.complete_chapter("res://chapter4.tscn", lines)
 func _process(delta: float) -> void:
+	skill_sets.tick(delta)
 	weather.advance(delta)
 	hero_moves.tick(delta)
 	if not paused and not inventory.opened:
@@ -257,11 +278,17 @@ func _process(delta: float) -> void:
 	var shake_strength := pow(shake_time / 0.18, 2) if not reduce_shake else 0.0
 	position = (Vector2(sin(feedback_clock * 95) * 3.0, cos(feedback_clock * 113) * 1.7) * shake_strength).round()
 	dialogue_box.visible = phase == "dialogue" and not paused and not inventory.opened
+	portraits.tick(delta, dialogue_box.visible, true, 2 if boss_hp <= 0 else story_face(), story_face())
 	if dialogue_box.visible and dialogue_box.advance_time(delta, Input.is_physical_key_pressed(KEY_CTRL)):
 		_next_line()
 	queue_redraw()
 
 func _physics_process(delta: float) -> void:
+	if phase == "falling":
+		player.y = move_toward(player.y, FLOOR, 520.0 * delta)
+		boss_flash = maxf(0.0, boss_flash - delta)
+		queue_redraw()
+		return
 	if paused or inventory.opened:
 		walk.stop_audio()
 		combat_sounds.stop_all()
@@ -330,13 +357,13 @@ func _warn() -> void:
 func _update_attacks(delta: float) -> void:
 	elapsed += delta
 	if stage == "recover":
-		if elapsed >= 1.15:
-			mood = (mood + 1) % 3
+		if elapsed >= 1.0:
+			mood = int(skill_sets.next()) if use_sets() else (mood + 1) % 3
 			battle_quote = ["", "这张脸不好吗？！", "我明明已经变得这么完美了！"][mood]
 			_warn()
 		return
 	if stage == "warning":
-		if elapsed >= 0.65:
+		if elapsed >= 0.58:
 			stage = "active"
 			elapsed = 0
 		return
@@ -366,7 +393,15 @@ func _hit_boss(amount: int) -> void:
 	_trigger_impact(Vector2(boss_x, FLOOR - boss_rise - 27))
 	boss_x = clampf(boss_x + (1 if boss_x >= player.x else -1) * 17.0, 58, 902)
 	if boss_hp <= 0:
-		_start_ending()
+		if use_sets():
+			if not boss_fall.is_inside_tree():
+				add_child(boss_fall)
+			phase = "falling"
+			stage = "recover"
+			boss_rise = 0
+			boss_fall.start(Vector2(boss_x, FLOOR - 30.0), boss_x - player.x, Color("ffd9a0"), _start_ending)
+		else:
+			_start_ending()
 func _damage_player(source: Vector2 = Vector2(INF, INF)) -> void:
 	if phase != "battle" or invincible > 0.0:
 		return
@@ -416,6 +451,9 @@ func _draw() -> void:
 	if inventory.opened:
 		return
 	SceneLayers.draw_air(self, 4)
+	if portraits.on:
+		portraits.draw(self)
+		return
 
 	var sprite: Texture2D = FACES[mood]
 	if phase == "battle" and stage == "active" and mood != 1:
@@ -429,7 +467,7 @@ func _draw() -> void:
 		draw_line(Vector2(boss_x, FLOOR-3), Vector2(boss_x+direction*75, FLOOR-3), Color.SALMON, 3)
 	var height := float(sprite.get_height()) * squash.y
 	var center := Vector2(boss_x, FLOOR - boss_rise - height / 2)
-	draw_set_transform(center, spin, squash)
+	draw_set_transform(center + boss_fall.offset() + Vector2(0, 8.0 * boss_fall.down()), spin + boss_fall.lean() * 2.0 - boss_fall.away * 1.2 * boss_fall.down(), squash)
 	draw_texture_rect(sprite, Rect2(-sprite.get_size() / 2, sprite.get_size()), false)
 	draw_set_transform(Vector2.ZERO)
 	if phase == "dialogue" and after_lines == "peace" and candy_offered:
@@ -479,6 +517,7 @@ func _draw() -> void:
 		_label(["开心 · 滚动", "伤心 · 弹跳", "生气 · 冲刺"][mood], Vector2(405, 33), 16)
 		draw_rect(Rect2(350, 43, 260, 8), Color("382b3c"))
 		draw_rect(Rect2(350, 43, 260.0 * boss_hp / MAX_BOSS_HP, 8), FIRE_RED)
+		skill_sets.draw(self, FONT, Vector2(480, 69))
 	if phase == "explore":
 		_label("走近糖葫芦车旁的纸灯妖", Vector2(280, 91), 16)
 	if phase == "failed":
@@ -487,3 +526,8 @@ func _draw() -> void:
 		_label("已记录纸灯妖的回忆 · Esc 暂停", Vector2(315, 92), 16)
 	if paused:
 		_label("Paused · Esc: Resume · Q: Main Menu", Vector2(275, 258), 22)
+	portraits.draw(self)
+
+# The close-up follows the face the spirit is wearing: happy, angry, or sad.
+func story_face() -> int:
+	return [0, 2, 1][mood]

@@ -37,7 +37,8 @@ func run() -> void:
 			game.player.x = 400
 			game.toast_time = 0
 		else:
-			game.x = 400
+			# Clear of the tree, where walking close would start the opening talk.
+			game.x = 150
 		for direction in [1, -1]:
 			var code: int = KEY_D if direction == 1 else KEY_A
 			hold_key(code, true)

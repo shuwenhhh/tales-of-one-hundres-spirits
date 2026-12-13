@@ -8,7 +8,7 @@ const RIGHT_EXIT_X := 925.0
 const FLOOR := 448.0
 const WALK_SPEED := 120.0
 # Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
-const MAX_GRIEF := 12
+const MAX_GRIEF := 14
 const SECOND_PHASE_HALF := MAX_GRIEF / 2
 const BOSS_BAR_WIDTH := 310.0
 const ARENA_LEFT := 48.0
@@ -20,7 +20,7 @@ const INTRO_TRIGGER_DISTANCE := 160.0
 const INTRO_TREE_X := 450.0
 const CALM_BREATH_FRAME_RATE := 0.75
 const WHIP_WARNING_LEAD := 0.15
-const WHIP_RECOVERY := 0.55
+const WHIP_RECOVERY := 0.5
 const WHIP_LONG_REACH := 340.0
 const WHIP_LOW_REACH := 220.0
 const WHIP_AIR_REACH := 285.0
@@ -117,6 +117,8 @@ var settle_player_x := 0.0
 const SETTLE_DURATION := 1.6
 var lines: Array[String] = []
 var dialogue_box = preload("res://scripts/dialogue_box.gd").new()
+# Conversations are shown close up, as in chapter one.
+var portraits = preload("res://scripts/story_portraits.gd").new(2)
 var line := 0
 var after_lines := "battle"
 var attack_time := 0.0
@@ -339,6 +341,23 @@ var memory := false
 var weather = preload("res://scripts/rain_weather.gd").new()
 var backdrop: Sprite2D
 var test_mode := false
+# The beat after the last blow: the spirit goes down before anyone speaks.
+var boss_fall = preload("res://scripts/boss_fall.gd").new()
+# The Wisteria Spirit's skill sets: runs of her long whip, low whip and leap.
+var skill_sets = preload("res://scripts/boss_sets.gd").new([
+	["垂藤", ["long", "long", "low"]],
+	["落花", ["air", "low", "long"]],
+	["缠枝", ["low", "long", "low"]],
+	["风起", ["long", "air", "air"]],
+	["水袖", ["low", "air", "long", "long"]],
+])
+
+# Checks run with the weighted choice they were written for; a real fight
+# draws from the skill sets. A recording can ask for the sets in test mode.
+var force_sets := false
+
+func use_sets() -> bool:
+	return force_sets or not test_mode
 
 func _ready() -> void:
 	if not test_mode:
@@ -348,6 +367,8 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	backdrop = SceneLayers.backdrop(2, 0.42)
 	add_child(backdrop)
+	# The scene file already holds the vine marker; the backdrop stays first.
+	move_child(backdrop, 0)
 	weather.reset(Vector2(960, 540))
 	walk.setup_audio(self)
 	combat_sounds.setup(self)
@@ -626,6 +647,7 @@ func next_line() -> void:
 				cfg.save(SAVE)
 
 func begin_battle() -> void:
+	skill_sets.reset()
 	clear_vines()
 	battle_elapsed = 0.0
 	boss_time = 0.0
@@ -645,6 +667,7 @@ func begin_battle() -> void:
 		opening_goal_x = clampf(x - away * OPENING_SAFE_DISTANCE, ARENA_LEFT, ARENA_RIGHT)
 
 func _process(delta: float) -> void:
+	skill_sets.tick(delta)
 	weather.advance(delta)
 	battle_bgm.update(phase == "battle", delta, paused or inventory.opened)
 	var frozen: bool = paused or inventory.opened
@@ -674,6 +697,9 @@ func _process(delta: float) -> void:
 	get_viewport().canvas_transform = Transform2D(0.0, offset.round())
 	queue_redraw()
 	dialogue_box.visible = phase == "dialogue" and not paused and not inventory.opened
+	portraits.tick(delta, dialogue_box.visible, true, story_face(), story_face())
+	if portraits.on:
+		boss_layer.visible = false
 	if dialogue_box.visible and dialogue_box.advance_time(delta, Input.is_physical_key_pressed(KEY_CTRL)):
 		next_line()
 
@@ -707,17 +733,8 @@ func _physics_process(delta: float) -> void:
 		facing = 1 if x < boss_x else -1
 		boss_facing = -1 if x < boss_x else 1
 		if settle_time >= SETTLE_DURATION and y >= FLOOR and absf(x - settle_player_x) <= 1.0:
-			walk.advance(0.0, false)
-			start_lines([
-				"Wisteria Spirit: The water's stirred... This time, I can't make him stay.",
-				"Xiaoyu: What did you want to tell him?",
-				"Wisteria Spirit: Please come again tomorrow night.",
-				"Wisteria Spirit: But I always stayed behind the tree.",
-				"Xiaoyu: I can sit with you for a while.",
-				"Wisteria Spirit: ...What's your name?",
-				"Xiaoyu: Xiaoyu.",
-				"Wisteria Spirit: Take care on the road, Xiaoyu.",
-			], "peace")
+			if not boss_fall.busy():
+				settled_talk()
 		queue_redraw()
 		return
 	var previous_x := x
@@ -927,6 +944,22 @@ func _physics_process(delta: float) -> void:
 			x = clampf(boss_x - BODY_SEPARATION if x <= boss_x else boss_x + BODY_SEPARATION, 32.0, 925.0)
 	queue_redraw()
 
+# What is said once the water is still.
+func settled_talk() -> void:
+	if phase != "settling":
+		return
+	walk.advance(0.0, false)
+	start_lines([
+		"Wisteria Spirit: The water's stirred... This time, I can't make him stay.",
+		"Xiaoyu: What did you want to tell him?",
+		"Wisteria Spirit: Please come again tomorrow night.",
+		"Wisteria Spirit: But I always stayed behind the tree.",
+		"Xiaoyu: I can sit with you for a while.",
+		"Wisteria Spirit: ...What's your name?",
+		"Xiaoyu: Xiaoyu.",
+		"Wisteria Spirit: Take care on the road, Xiaoyu.",
+	], "peace")
+
 func enter_next_chapter() -> void:
 	if phase == "leaving" or grief > 0:
 		return
@@ -934,7 +967,7 @@ func enter_next_chapter() -> void:
 	silk_guard.cancel()
 	walk.stop_audio()
 	combat_sounds.stop_all()
-	var error := TRANSITION.start(get_tree(), NEXT_CHAPTER, _chapter_transition_failed)
+	var error: Error = preload("res://scripts/interlude.gd").go(get_tree(), 3, _chapter_transition_failed) if use_sets() else TRANSITION.start(get_tree(), NEXT_CHAPTER, _chapter_transition_failed)
 	if error != OK:
 		_chapter_transition_failed(error)
 
@@ -991,6 +1024,10 @@ func apply_boss_hit() -> void:
 			JOURNEY.complete_chapter("res://chapter2.tscn")
 		phase = "settling"
 		settle_time = 0.0
+		if use_sets():
+			if not boss_fall.is_inside_tree():
+				add_child(boss_fall)
+			boss_fall.start(Vector2(boss_x, FLOOR - 62.0), boss_x - x, Color("d9b3e6"), settled_talk)
 		var preferred_side := -1.0 if x <= boss_x else 1.0
 		settle_player_x = boss_x + preferred_side * SETTLE_PLAYER_GAP
 		if settle_player_x < 32.0 or settle_player_x > 925.0:
@@ -1375,7 +1412,7 @@ func update_boss(delta: float) -> void:
 			boss_is_walking = walked > 0.0
 			boss_walk_distance += walked
 		if boss_state == "rest" and boss_time >= (0.38 if fierce else 0.52) and absf(boss_x - x) <= WHIP_LONG_REACH:
-			var next_mode := choose_boss_attack(absf(boss_x - x), y < FLOOR - 35.0, fierce)
+			var next_mode: String = skill_sets.next() if use_sets() else choose_boss_attack(absf(boss_x - x), y < FLOOR - 35.0, fierce)
 			if next_mode == "air":
 				start_boss_leap()
 			else:
@@ -1909,6 +1946,9 @@ func _draw() -> void:
 	if inventory.opened:
 		return
 	SceneLayers.draw_air(self, 2)
+	if portraits.on:
+		portraits.draw(self)
+		return
 	draw_gust()
 	var calm_pose := phase in ["explore", "dialogue", "settling", "peace", "leaving"]
 	var pose_tex: Texture2D = boss_display_pose()
@@ -2022,6 +2062,7 @@ func _draw() -> void:
 		label("Wisteria Spirit's Grief", Vector2(430, 34), 16)
 		draw_rect(Rect2(350, 44, BOSS_BAR_WIDTH, 8), Color("384055"))
 		draw_rect(Rect2(350, 44, BOSS_BAR_WIDTH * grief / MAX_GRIEF, 8), Color("d89bb8"))
+		skill_sets.draw(self, FONT, Vector2(480, 70))
 	if blown and vy > 0.0 and not gliding and phase == "battle":
 		label("Hold Space: open the umbrella!", Vector2(clampf(x - 105.0, 20.0, 740.0), y - 96.0), 16, Color("ffe7bb"))
 	if phase == "failed":
@@ -2030,3 +2071,10 @@ func _draw() -> void:
 		label("Memory recorded · N: Chapter Three · Esc: Pause", Vector2(290, 95), 16, Color("ffe0b0"))
 	if paused:
 		label("Paused · Esc: Resume · Q: Main Menu", Vector2(275, 255), 22)
+	portraits.draw(self)
+
+# Which close-up drawing the two of them wear: calm, shaken as the fight nears, or afterwards.
+func story_face() -> int:
+	if grief <= 0:
+		return 2
+	return 1 if after_lines == "battle" and line >= lines.size() - 2 else 0

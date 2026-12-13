@@ -15,7 +15,12 @@ const IVORY := Color(0.96, 0.93, 0.82)
 const GOLD := Color(1.0, 0.84, 0.45)
 const INK := Color(0.13, 0.1, 0.12)
 
+# Set while the wish trail is using the dialogue box, which sits over the tiles.
+static var hidden := false
+
 static func draw(canvas: CanvasItem, font: Font, hints: Array) -> void:
+	if hidden:
+		return
 	for i in hints.size():
 		var key_text: String = hints[i][0]
 		var action: String = hints[i][1]

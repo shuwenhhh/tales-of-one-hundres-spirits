@@ -57,7 +57,8 @@ func leave() -> void:
 	if leaving:
 		return
 	leaving = true
-	get_tree().change_scene_to_file(NEXT)
+	if preload("res://scripts/scene_transition.gd").start(get_tree(), NEXT) != OK:
+		get_tree().change_scene_to_file(NEXT)
 
 func _process(delta: float) -> void:
 	clock += delta
