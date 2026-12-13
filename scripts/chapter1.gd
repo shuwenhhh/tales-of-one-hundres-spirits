@@ -1,4 +1,5 @@
 extends Node2D
+var feather_hud = preload("res://scripts/feather_hud.gd").new()
 
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const TRANSITION := preload("res://scripts/scene_transition.gd")
@@ -8,7 +9,8 @@ const FLOOR_Y = 429.0
 const WALK_SPEED := 120.0
 const SAVE_PATH = "user://chapter1_memory.cfg"
 # Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
-const MAX_RESOLVE = 10
+const MAX_RESOLVE = 18
+const MAX_PLAYER_HP := 10
 const NEXT_CHAPTER := "res://chapter2.tscn"
 const RIGHT_EXIT_X := 925.0
 const BODY_GAP := 84.0
@@ -61,7 +63,7 @@ var fx_layer = FX_LAYER.new()
 var popups: Array[Dictionary] = []
 var lesson_prompt: Label
 var lesson_reveal: float = 0.0
-var hp = 6
+var hp = MAX_PLAYER_HP
 var resolve = MAX_RESOLVE
 var phase = "explore"
 var clock_time = 0.0
@@ -166,7 +168,7 @@ func _ready():
 		reduce_shake = bool(JOURNEY.preferences().get_value("settings", "reduce_shake", false))
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	walk.setup_audio(self)
-	background = pixel_texture("res://assets/chapter1/backgrounds/rain_town_pixel_v1.png")
+	background = pixel_texture("res://assets/chapter1/backgrounds/rain_town_pixel_v3.png")
 	add_child(SceneLayers.backdrop(1))
 	combat_sounds.setup(self)
 	battle_bgm.setup(self, "res://assets/audio/music/silk_battle.mp3", -8.0)
@@ -503,7 +505,7 @@ func retry():
 	recoil = 0
 	shake_time = 0
 	buffered_attack = 0
-	hp = 6
+	hp = MAX_PLAYER_HP
 	resolve = MAX_RESOLVE
 	vy = 0
 	dash = 0
@@ -530,6 +532,7 @@ func retry():
 	phase = "battle"
 
 func _process(delta: float) -> void:
+	feather_hud.advance(delta, hp)
 	skill_sets.tick(delta)
 	weather.advance(delta)
 	hero_moves.tick(delta)
@@ -931,7 +934,7 @@ func damage_player(source: Vector2 = Vector2(INF, INF)):
 	hp -= 1
 	popups.append({"at": player + Vector2(-16.0, -78.0), "text": "-1 ●", "age": 0.0, "color": Color(1.0, 0.82, 0.45)})
 	bloom.burst(player + Vector2(0, -32), BLOOM.SILK, 14, 280.0)
-	invulnerable = 1.2
+	invulnerable = 1.8
 	if hp <= 0:
 		phase = "failed"
 		combat_sounds.stop_all()
@@ -1208,7 +1211,7 @@ func _draw():
 	world_transform(Vector2.ZERO)
 	panel(Rect2(18, 16, 340, 64))
 	words("CHAPTER 1 · ENDLESS THREADS", Vector2(30, 40), 18)
-	words(LANG.t("HEALTH") + "  " + "●".repeat(hp) + "○".repeat(6 - hp), Vector2(30, 65), 16, Color("d6b68a"))
+	feather_hud.health(self, hp, MAX_PLAYER_HP)
 	panel(Rect2(755, 16, 187, 64))
 	words("[1] Umbrella: On" if equipped else "[1] Umbrella: Off", Vector2(770, 40))
 	words(LANG.t("[M] Memories") + "  " + ("1 / 1" if memory else "0 / 1"), Vector2(770, 65))
@@ -1216,8 +1219,7 @@ func _draw():
 		KeyHints.draw(self, font, hero_moves.key_hints())
 	if phase == "battle":
 		words("Grandmother's Grief", Vector2(420, 34), 16)
-		draw_rect(Rect2(350, 44, 260, 8), Color("273145"))
-		draw_rect(Rect2(350, 44, 260 * maxf(0, resolve) / MAX_RESOLVE, 8), Color("bfbbc8"))
+		feather_hud.boss(self, float(resolve) / MAX_RESOLVE)
 		skill_sets.draw(self, font, Vector2(480, 70))
 	if phase == "peace" and absf(player.x - boss.x) < 110:
 		words("[E] Listen", boss + Vector2(-35, -136), 16, Color("efd9a0"))

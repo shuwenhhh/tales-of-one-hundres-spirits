@@ -213,7 +213,7 @@ func physics(delta: float) -> void:
 	if vy >= 0.0:
 		jump_cut_ready = false
 	# Holding jump while falling opens the umbrella and slows the fall.
-	gliding = at.y < ground_below() - 6.0 and vy > 40.0 and not plunging and free and Input.is_physical_key_pressed(KEY_SPACE)
+	gliding = false
 	if gliding:
 		vy = minf(vy, GLIDE_FALL_SPEED)
 		glide_time += delta

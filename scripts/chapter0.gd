@@ -1,10 +1,10 @@
 extends Node2D
 
-const BACKGROUND := preload("res://assets/chapter0/concepts/old_manor_road_moonlit_v3.png")
 const CHEST := preload("res://assets/chapter0/encounter/chest.png")
-const PLATE := preload("res://assets/chapter0/encounter/chest_backplate.png")
 const SPIRIT := preload("res://assets/chapter0/encounter/spirit.png")
 const GIRL := preload("res://assets/chapter1/pixel/girl/pose_0.png")
+const UMBRELLA := preload("res://assets/chapter1/pixel/girl/umbrella.png")
+const TRANSFORM_TIME := 1.15
 const FONT := preload("res://assets/chapter1/chinese.ttc")
 const BOX := Rect2(565, 352, 103, 65)
 const FLOOR_Y := 435.0
@@ -24,7 +24,7 @@ const LINES: Array[String] = [
 	"伞妖：我来数。天上那十滴亮亮的雨，全接住才算一轮。漏了一滴，我们就从头再数。"
 ]
 
-enum Phase { WAITING, RIDDLE, OPENING, JUMPING, TALKING, UNFURL, RAIN, REJOICE, ENDING, FINISHED }
+enum Phase { WAITING, RIDDLE, OPENING, JUMPING, TALKING, UNFURL, RAIN, REJOICE, ENDING, TRANSFORMING, FINISHED }
 var phase := Phase.WAITING
 # The slip of paper on the chest: a lantern riddle. The chest opens for the
 # right answer; a wrong one is crossed out and the chest only knocks back.
@@ -140,8 +140,9 @@ func next_line() -> void:
 	else:
 		dialogue.hide()
 		elapsed = 0
-		phase = Phase.FINISHED if phase == Phase.ENDING else Phase.UNFURL
-		if phase == Phase.FINISHED:
+		phase = Phase.TRANSFORMING if phase == Phase.ENDING else Phase.UNFURL
+		if phase == Phase.TRANSFORMING:
+			walk.advance(0, false)
 			JOURNEY.complete_chapter(scene_file_path, END_LINES)
 
 func _physics_process(delta: float) -> void:
@@ -164,9 +165,6 @@ func _physics_process(delta: float) -> void:
 		dash_left = maxf(0, dash_left - delta)
 	x = clampf(x + speed * delta, 20, 940)
 	walk.advance(x - old_x, true)
-	if phase == Phase.FINISHED:
-		if hop_phase < 0.78:
-			spirit_x = move_toward(spirit_x, clampf(x - facing * 44, 20, 940), 250 * delta)
 	if phase == Phase.FINISHED and x >= 936 and not leaving:
 		leaving = TRANSITION.start(get_tree(), "res://scenes/chapter_intro.tscn") == OK
 	if phase == Phase.RAIN:
@@ -210,6 +208,7 @@ func advance_rain(delta: float) -> void:
 	result_time = 1.0 if missed else 0.53
 
 func _process(delta: float) -> void:
+	$Courtyard.advance(delta, x, phase in [Phase.UNFURL, Phase.RAIN], dialogue.visible)
 	elapsed += delta
 	rain_bgm.update(phase >= Phase.UNFURL and not leaving, delta)
 	if phase == Phase.OPENING and elapsed >= 0.30:
@@ -227,17 +226,14 @@ func _process(delta: float) -> void:
 		phase = Phase.ENDING
 		line = 0
 		dialogue.show_line(END_LINES[0])
+	elif phase == Phase.TRANSFORMING and elapsed >= TRANSFORM_TIME:
+		phase = Phase.FINISHED
+		elapsed = 0.0
 	elif phase in [Phase.TALKING, Phase.ENDING] and dialogue.advance_time(delta, Input.is_physical_key_pressed(KEY_CTRL)):
 		next_line()
 	queue_redraw()
 
 func _draw() -> void:
-	draw_texture_rect(BACKGROUND, Rect2(0, 0, 960, 540), false)
-	for i in 96:
-		var y := fposmod(i * 57.3 + elapsed * (202 + i % 7 * 13), 448.0)
-		var px := fposmod(i * 313.9 - y * 0.035, 960.0)
-		draw_line(Vector2(px,y),Vector2(px+0.35,y-6-i%5),Color(.79,.83,.94,.12),1,true)
-	draw_texture_rect(PLATE, BOX, false)
 	var pivot := Vector2(BOX.get_center().x, BOX.end.y)
 	if phase in [Phase.WAITING, Phase.RIDDLE]:
 		var angle := sin(elapsed * 20) * (0.028 + 0.018 * sin(elapsed * 4))
@@ -262,7 +258,7 @@ func _draw() -> void:
 			var foot := Vector2(lerpf(pivot.x, spirit_x, t), lerpf(BOX.position.y + 63, FLOOR_Y, t) - 102 * sin(PI * t))
 			draw_spirit(foot, t)
 		draw_texture_rect_region(CHEST, Rect2(BOX.position + Vector2(0, 17), Vector2(103, 48)), Rect2(0, 30, 179, 84))
-		if phase == Phase.TALKING or phase >= Phase.REJOICE:
+		if phase in [Phase.TALKING, Phase.REJOICE, Phase.ENDING]:
 			var air := minf(hop_phase / 0.78, 1.0)
 			var arc := 4.0 * air * (1.0 - air)
 			var height := 25.0 if phase == Phase.REJOICE else (16.0 if walk.walking else 8.0)
@@ -277,6 +273,10 @@ func _draw() -> void:
 	else:
 		draw_texture(GIRL, Vector2(-16, -65))
 	draw_set_transform(Vector2.ZERO)
+	if phase == Phase.TRANSFORMING:
+		draw_transformation()
+	elif phase == Phase.FINISHED:
+		draw_held_umbrella(held_grip(), 1.0)
 	if phase in [Phase.UNFURL, Phase.RAIN]:
 		draw_rain_game()
 	if phase == Phase.WAITING or phase == Phase.FINISHED:
@@ -286,6 +286,33 @@ func _draw() -> void:
 		elif in_reach():
 			hint = "点击晃动的木箱，看看上面的灯谜"
 		draw_string(FONT, Vector2(0, 507), LANG.t(hint), HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color("efdfc6"))
+
+func held_grip() -> Vector2:
+	var grip: Vector2 = walk.carry_grip() if walk.walking else Vector2(-2, -24)
+	return Vector2(x + grip.x * facing, FLOOR_Y + grip.y)
+
+func draw_held_umbrella(grip: Vector2, opacity: float) -> void:
+	draw_set_transform(grip.round(), 0.38 * facing, Vector2(facing, 1))
+	var size: Vector2 = UMBRELLA.get_size()
+	draw_texture_rect(UMBRELLA, Rect2(Vector2(-size.x * 0.15, -size.y * 0.5), size), false, Color(1, 1, 1, opacity))
+	draw_set_transform(Vector2.ZERO)
+
+func draw_transformation() -> void:
+	var t: float = clampf(elapsed / TRANSFORM_TIME, 0.0, 1.0)
+	var blend: float = smoothstep(0.30, 0.65, t)
+	var destination: Vector2 = held_grip()
+	var foot: Vector2 = Vector2(spirit_x, FLOOR_Y).lerp(destination, smoothstep(0.0, 1.0, t))
+	foot.y -= sin(PI * t) * 100.0
+	if blend < 1.0:
+		draw_set_transform(foot, -facing * t * 0.5, Vector2(facing, 1) * lerpf(1.0, 0.6, blend))
+		draw_texture_rect(SPIRIT, Rect2(-26, -62, 52, 62), false, Color(1, 1, 1, 1.0 - blend))
+		draw_set_transform(Vector2.ZERO)
+	if blend > 0.0:
+		draw_held_umbrella(foot, blend)
+	for i in 6:
+		var angle: float = i * TAU / 6.0 + t * 2.0
+		var point: Vector2 = foot + Vector2.from_angle(angle) * (12.0 + sin(PI * t) * 18.0)
+		draw_circle(point, 1.5, Color(0.95, 0.85, 0.6, sin(PI * t) * 0.7))
 
 func draw_spirit(foot: Vector2, progress: float, stretch: float = 1.0) -> void:
 	var emerging := smoothstep(0, 0.18, progress)
@@ -312,8 +339,12 @@ func draw_rain_game() -> void:
 		var pos := drop_position()
 		var tail := Vector2(1.2, -9.0 - drop_time * 6)
 		draw_line(pos, pos + tail * 1.6, Color(.75,.84,.99,.22), 1.2, true)
-		draw_colored_polygon(PackedVector2Array([pos+tail,pos+Vector2(2.7,-2),pos+Vector2(1,2),pos+Vector2(-2,1),pos+Vector2(-2.5,-3)]),Color(.71,.8,.96,.65))
-		draw_line(pos+Vector2(-1,-5),pos+Vector2(-1,0),Color(.98,.89,.68),1.5,true)
+		# Keep the catchable drop legible against both the moon and the dark pine.
+		var drop := PackedVector2Array([pos + tail, pos + Vector2(3.7, -3), pos + Vector2(2.7, 1),
+			pos + Vector2(0, 2.5), pos + Vector2(-3, 1), pos + Vector2(-3.6, -3), pos + tail])
+		draw_polyline(drop, Color("323053"), 2.8, true)
+		draw_colored_polygon(drop, Color("9ceaff"))
+		draw_line(pos + Vector2(-1, -6), pos + Vector2(-1, 0), Color("fffacb"), 1.8, true)
 	var hint := "左右移动   ·   Shift 冲刺"
 	if result_time > 0 and missed:
 		hint = "漏接了，再来一轮！"

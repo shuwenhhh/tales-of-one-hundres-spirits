@@ -1,4 +1,5 @@
 extends Node2D
+var feather_hud = preload("res://scripts/feather_hud.gd").new()
 
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const TRANSITION := preload("res://scripts/scene_transition.gd")
@@ -8,7 +9,8 @@ const RIGHT_EXIT_X := 925.0
 const FLOOR := 448.0
 const WALK_SPEED := 120.0
 # Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
-const MAX_GRIEF := 14
+const MAX_GRIEF := 18
+const MAX_PLAYER_HP := 10
 const SECOND_PHASE_HALF := MAX_GRIEF / 2
 const BOSS_BAR_WIDTH := 310.0
 const ARENA_LEFT := 48.0
@@ -41,7 +43,7 @@ const VINE_CRACK_PAUSE := 0.035
 const WHIP_APPROACH_DISTANCE := 280.0
 const BODY_CONTACT_RADIUS := 32.0
 const BODY_SEPARATION := 42.0
-const HURT_INVINCIBILITY := 1.0
+const HURT_INVINCIBILITY := 1.8
 const HURT_KNOCKBACK_SPEED := 265.0
 const HURT_KNOCKBACK_TIME := 0.18
 const HIT_COMBO_WINDOW := 1.5
@@ -109,7 +111,7 @@ var silk_guard = preload("res://scripts/silk_guard.gd").new()
 var inventory = preload("res://scripts/inventory_panel.gd").new()
 var combat_sounds = preload("res://scripts/combat_sounds.gd").new()
 var swing_played: bool = false
-var hp := 6
+var hp := MAX_PLAYER_HP
 var grief := MAX_GRIEF
 var phase := "explore"
 var settle_time := 0.0
@@ -667,6 +669,7 @@ func begin_battle() -> void:
 		opening_goal_x = clampf(x - away * OPENING_SAFE_DISTANCE, ARENA_LEFT, ARENA_RIGHT)
 
 func _process(delta: float) -> void:
+	feather_hud.advance(delta, hp)
 	skill_sets.tick(delta)
 	weather.advance(delta)
 	battle_bgm.update(phase == "battle", delta, paused or inventory.opened)
@@ -773,7 +776,7 @@ func _physics_process(delta: float) -> void:
 			jump_cut_ready = false
 		vy = minf(vy + PLAYER_GRAVITY * delta, PLAYER_FALL_SPEED)
 		# Holding jump while falling opens the umbrella and slows the fall.
-		gliding = y < ground_below() - 6.0 and vy > 40.0 and not plunging and knockback_time <= 0.0 and Input.is_physical_key_pressed(KEY_SPACE)
+		gliding = false
 		if gliding:
 			vy = minf(vy, GLIDE_FALL_SPEED)
 			glide_time += delta
@@ -2054,14 +2057,13 @@ func _draw() -> void:
 		label(popup.text, popup_at, popup_size, Color(popup.get("color", Color(1.0, 0.32, 0.26)), 1.0 - floated * floated))
 	label("CHAPTER 2 · WISTERIA RAIN", Vector2(28, 35), 17)
 	if grief > 0:
-		label(LANG.t("HEALTH") + "  " + "●".repeat(hp) + "○".repeat(6 - hp), Vector2(28, 61), 16, Color("eec9aa"))
+		feather_hud.health(self, hp, MAX_PLAYER_HP)
 	if phase in ["explore", "battle", "peace"]:
 		KeyHints.draw(self, FONT, [["J", "Attack", attack_time > 0.0], ["J+", "Charge", heavy_time > 0.0 or charge_hold >= CHARGE_READY, not Wishes.has("charge", self)],
 			["L", "Spin", spin_time > 0.0, not Wishes.has("spin", self)], ["K", "Guard", silk_guard.active(), not silk_guard.enabled], ["Shift", "Roll", dash_time > 0.0]])
 	if phase == "battle":
 		label("Wisteria Spirit's Grief", Vector2(430, 34), 16)
-		draw_rect(Rect2(350, 44, BOSS_BAR_WIDTH, 8), Color("384055"))
-		draw_rect(Rect2(350, 44, BOSS_BAR_WIDTH * grief / MAX_GRIEF, 8), Color("d89bb8"))
+		feather_hud.boss(self, float(grief) / MAX_GRIEF)
 		skill_sets.draw(self, FONT, Vector2(480, 70))
 	if blown and vy > 0.0 and not gliding and phase == "battle":
 		label("Hold Space: open the umbrella!", Vector2(clampf(x - 105.0, 20.0, 740.0), y - 96.0), 16, Color("ffe7bb"))
