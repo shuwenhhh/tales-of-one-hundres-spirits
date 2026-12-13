@@ -1,10 +1,93 @@
 extends Node2D
 var feather_hud = preload("res://scripts/feather_hud.gd").new()
 
+var dash_feedback = preload("res://scripts/dash_feedback.gd").new()
+
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const BOSS := preload("res://assets/chapter3/pixel/qingyan_idle.png")
 const BOSS_WALK := [preload("res://assets/chapter3/pixel/qingyan_walk_0.png"), preload("res://assets/chapter3/pixel/qingyan_walk_1.png"), preload("res://assets/chapter3/pixel/qingyan_walk_2.png")]
 const BOSS_JUMP := preload("res://assets/chapter3/pixel/qingyan_jump.png")
+const MOTION_BREATH: Array[Texture2D] = [
+	preload("res://assets/chapter3/motion_v2/breath_00.png"),
+	preload("res://assets/chapter3/motion_v2/breath_01.png"),
+	preload("res://assets/chapter3/motion_v2/breath_02.png"),
+	preload("res://assets/chapter3/motion_v2/breath_03.png"),
+	preload("res://assets/chapter3/motion_v2/breath_04.png"),
+	preload("res://assets/chapter3/motion_v2/breath_05.png"),
+	preload("res://assets/chapter3/motion_v2/breath_06.png"),
+	preload("res://assets/chapter3/motion_v2/breath_07.png"),
+	preload("res://assets/chapter3/motion_v2/breath_08.png"),
+	preload("res://assets/chapter3/motion_v2/breath_09.png"),
+	preload("res://assets/chapter3/motion_v2/breath_10.png"),
+	preload("res://assets/chapter3/motion_v2/breath_11.png"),
+	preload("res://assets/chapter3/motion_v2/breath_12.png"),
+	preload("res://assets/chapter3/motion_v2/breath_13.png"),
+	preload("res://assets/chapter3/motion_v2/breath_14.png"),
+	preload("res://assets/chapter3/motion_v2/breath_15.png")
+]
+const MOTION_JUMP: Array[Texture2D] = [
+	preload("res://assets/chapter3/motion_v2/jump_00.png"),
+	preload("res://assets/chapter3/motion_v2/jump_01.png"),
+	preload("res://assets/chapter3/motion_v2/jump_02.png"),
+	preload("res://assets/chapter3/motion_v2/jump_03.png"),
+	preload("res://assets/chapter3/motion_v2/jump_04.png"),
+	preload("res://assets/chapter3/motion_v2/jump_05.png"),
+	preload("res://assets/chapter3/motion_v2/jump_06.png"),
+	preload("res://assets/chapter3/motion_v2/jump_07.png"),
+	preload("res://assets/chapter3/motion_v2/jump_08.png"),
+	preload("res://assets/chapter3/motion_v2/jump_09.png"),
+	preload("res://assets/chapter3/motion_v2/jump_10.png"),
+	preload("res://assets/chapter3/motion_v2/jump_11.png"),
+	preload("res://assets/chapter3/motion_v2/jump_12.png"),
+	preload("res://assets/chapter3/motion_v2/jump_13.png"),
+	preload("res://assets/chapter3/motion_v2/jump_14.png"),
+	preload("res://assets/chapter3/motion_v2/jump_15.png")
+]
+const MOTION_WALK: Array[Texture2D] = [
+	preload("res://assets/chapter3/motion_v2/walk_00.png"),
+	preload("res://assets/chapter3/motion_v2/walk_01.png"),
+	preload("res://assets/chapter3/motion_v2/walk_02.png"),
+	preload("res://assets/chapter3/motion_v2/walk_03.png"),
+	preload("res://assets/chapter3/motion_v2/walk_04.png"),
+	preload("res://assets/chapter3/motion_v2/walk_05.png"),
+	preload("res://assets/chapter3/motion_v2/walk_06.png"),
+	preload("res://assets/chapter3/motion_v2/walk_07.png")
+]
+const MOTION_IDLE: Array[Texture2D] = [
+	preload("res://assets/chapter3/motion_v2/idle_00.png"),
+	preload("res://assets/chapter3/motion_v2/idle_01.png"),
+	preload("res://assets/chapter3/motion_v2/idle_02.png"),
+	preload("res://assets/chapter3/motion_v2/idle_03.png"),
+	preload("res://assets/chapter3/motion_v2/idle_04.png"),
+	preload("res://assets/chapter3/motion_v2/idle_05.png"),
+	preload("res://assets/chapter3/motion_v2/idle_06.png"),
+	preload("res://assets/chapter3/motion_v2/idle_07.png")
+]
+const MOTION_CALM: Array[Texture2D] = [
+	preload("res://assets/chapter3/motion_v2/calm_00.png"),
+	preload("res://assets/chapter3/motion_v2/calm_01.png"),
+	preload("res://assets/chapter3/motion_v2/calm_02.png"),
+	preload("res://assets/chapter3/motion_v2/calm_03.png"),
+	preload("res://assets/chapter3/motion_v2/calm_04.png"),
+	preload("res://assets/chapter3/motion_v2/calm_05.png"),
+	preload("res://assets/chapter3/motion_v2/calm_06.png"),
+	preload("res://assets/chapter3/motion_v2/calm_07.png"),
+	preload("res://assets/chapter3/motion_v2/calm_08.png"),
+	preload("res://assets/chapter3/motion_v2/calm_09.png"),
+	preload("res://assets/chapter3/motion_v2/calm_10.png"),
+	preload("res://assets/chapter3/motion_v2/calm_11.png"),
+	preload("res://assets/chapter3/motion_v2/calm_12.png"),
+	preload("res://assets/chapter3/motion_v2/calm_13.png"),
+	preload("res://assets/chapter3/motion_v2/calm_14.png"),
+	preload("res://assets/chapter3/motion_v2/calm_15.png")
+]
+const WALK_CYCLE: float = 0.8
+const CALM_DURATION: float = 2.4
+const BREATH_WINDUP: float = 0.64
+const JUMP_ANTICIPATION: float = 0.24
+const JUMP_FLIGHT: float = 0.48
+const JUMP_LANDING: float = 0.28
+
 const BOSS_BREATH := [
 	preload("res://assets/chapter3/pixel/qingyan_breath_0.png"),
 	preload("res://assets/chapter3/pixel/qingyan_breath_1.png"),
@@ -115,6 +198,12 @@ var after_lines := "battle"
 
 var boss_attack := "approach"
 var boss_timer := 0.0
+var recovery_from: String = ""
+var locomotion_active: bool = false
+var ending_clock: float = -1.0
+var ending_rise: float = 0.0
+var ending_tail: Array[Texture2D] = []
+var ending_tail_duration: float = 0.0
 var pattern_index := 0
 # The beat after the last blow: the spirit goes down before anyone speaks.
 var boss_fall = preload("res://scripts/boss_fall.gd").new()
@@ -147,6 +236,7 @@ var ground_hit := false
 var white_textures: Dictionary = {}
 
 func _ready() -> void:
+	add_child(dash_feedback)
 	if not test_mode:
 		JOURNEY.remember_chapter("res://chapter3.tscn")
 		JOURNEY.apply_preferences()
@@ -159,7 +249,7 @@ func _ready() -> void:
 	add_child(wedding_lanterns)
 	for i in 6:
 		girl.append(load("res://assets/chapter1/pixel/girl/pose_%d.png" % i))
-	var turn_sheet := Image.load_from_file("res://assets/chapter3/concepts/xiaoyu_turn_sheet.png")
+	var turn_sheet := preload("res://assets/chapter3/concepts/xiaoyu_turn_sheet.png").get_image()
 	var cell_width := turn_sheet.get_width() / 4
 	for i in 4:
 		var cell := turn_sheet.get_region(Rect2i(i * cell_width, 0, cell_width, turn_sheet.get_height()))
@@ -329,10 +419,13 @@ func _process(delta: float) -> void:
 	feather_hud.advance(delta, hp)
 	calm_sets.tick(delta)
 	fierce_sets.tick(delta)
+	dash_feedback.advance(delta, dash_time > 0.0, player, facing, girl[3])
 	weather.advance(delta)
 	hero_moves.tick(delta)
 	if not paused and not inventory.opened:
 		feedback_clock += delta
+		if hit_stop <= 0.0:
+			_advance_ending_motion(delta)
 		if hit_stop <= 0.0:
 			hit_feedback = maxf(0.0, hit_feedback - delta)
 		shake_time = maxf(0.0, shake_time - delta)
@@ -442,8 +535,12 @@ func _windup() -> float:
 	return WINDUP * (0.7 if boss_hp <= MAX_BOSS_HP / 2 else 1.0)
 
 func _set_boss_state(state: String) -> void:
+	if state == "recover":
+		recovery_from = boss_attack
 	boss_attack = state
 	boss_timer = 0.0
+	if state == "approach":
+		locomotion_active = false
 	if state == "teleport_vanish":
 		teleport_origin = Vector2(boss_x, FLOOR - 80)
 		teleport_landing = player.x - facing * 130.0
@@ -486,7 +583,12 @@ func _start_backjump(anti_hug := false) -> void:
 	_set_boss_state("backjump")
 
 func _hand_position() -> Vector2:
-	return Vector2(boss_x + boss_facing * 48.0, FLOOR - boss_rise - 140.0)
+	var hand: Vector2 = Vector2(48, -140)
+	if boss_attack in ["fan_windup", "fan_firing", "fan_wait"]:
+		var frame: int = _breath_frame_index()
+		var anchors: Array[Vector2] = [Vector2(20,-75),Vector2(20,-75),Vector2(24,-80),Vector2(28,-86),Vector2(35,-96),Vector2(44,-110),Vector2(47,-125),Vector2(49,-135),Vector2(52,-131),Vector2(59,-123),Vector2(64,-117),Vector2(60,-123),Vector2(51,-129),Vector2(38,-109),Vector2(22,-80),Vector2(20,-75)]
+		hand = anchors[frame]
+	return Vector2(boss_x + boss_facing * hand.x, FLOOR - boss_rise + hand.y)
 
 func _fire_fan_shot() -> void:
 	var start := _hand_position()
@@ -537,17 +639,24 @@ func _update_attacks(delta: float) -> void:
 	match boss_attack:
 		"approach":
 			boss_facing = 1 if player.x >= boss_x else -1
-			if absf(player.x - boss_x) > 155.0:
-				boss_x = clampf(boss_x + boss_facing * 118.0 * delta, BOSS_MIN_X, BOSS_MAX_X)
-			if boss_timer >= 0.45:
+			if absf(player.x - boss_x) > 155.0 and boss_timer < WALK_CYCLE:
+				locomotion_active = true
+				var ease_in: float = smoothstep(0.0, 0.12, boss_timer)
+				var ease_out: float = 1.0 - smoothstep(WALK_CYCLE - 0.16, WALK_CYCLE, boss_timer)
+				boss_x = clampf(boss_x + boss_facing * 118.0 * ease_in * ease_out * delta, BOSS_MIN_X, BOSS_MAX_X)
+			if boss_timer >= (WALK_CYCLE if locomotion_active else 0.45):
 				if absf(player.x - boss_x) < 155.0:
 					_start_backjump()
 				else:
 					_start_next_attack()
 		"backjump":
-			boss_x = clampf(boss_x + backjump_direction * 225.0 * delta, BOSS_MIN_X, BOSS_MAX_X)
-			boss_rise = sin(minf(1.0, boss_timer / 0.42) * PI) * 54.0
-			if boss_timer >= 0.42:
+			# Only the airborne portion moves the root; feet stay planted for takeoff/landing.
+			var previous: float = maxf(0.0, boss_timer - delta)
+			var flight_delta: float = clampf(boss_timer - JUMP_ANTICIPATION, 0.0, JUMP_FLIGHT) - clampf(previous - JUMP_ANTICIPATION, 0.0, JUMP_FLIGHT)
+			boss_x = clampf(boss_x + backjump_direction * 197.0 * flight_delta, BOSS_MIN_X, BOSS_MAX_X)
+			var flight: float = clampf((boss_timer - JUMP_ANTICIPATION) / JUMP_FLIGHT, 0.0, 1.0)
+			boss_rise = sin(flight * PI) * 54.0
+			if boss_timer >= JUMP_ANTICIPATION + JUMP_FLIGHT + JUMP_LANDING:
 				boss_rise = 0.0
 				_start_next_attack()
 		"dash_windup":
@@ -566,7 +675,7 @@ func _update_attacks(delta: float) -> void:
 				_set_boss_state("recover")
 		"fan_windup":
 			boss_facing = 1 if player.x >= boss_x else -1
-			if boss_timer >= _windup():
+			if boss_timer >= BREATH_WINDUP:
 				fan_shots = 0
 				fan_anchor = boss_x
 				_fire_fan_shot()
@@ -577,8 +686,8 @@ func _update_attacks(delta: float) -> void:
 				if fan_shots == 3:
 					_set_boss_state("fan_wait")
 		"fan_wait":
-			boss_x = clampf(fan_anchor + sin(boss_timer * 2.2) * 18.0, BOSS_MIN_X, BOSS_MAX_X)
-			if foxfires.is_empty():
+			boss_x = fan_anchor
+			if foxfires.is_empty() and boss_timer >= 0.4:
 				_set_boss_state("recover")
 		"sweep_windup":
 			if boss_timer >= SWEEP_WARNING:
@@ -710,12 +819,12 @@ func _hit_boss(amount: int, contact := Vector2.INF) -> void:
 	_trigger_impact(contact if contact.is_finite() else Vector2(boss_x, FLOOR - 65))
 	boss_x = clampf(boss_x + (1 if boss_x >= player.x else -1) * 17.0, BOSS_MIN_X, BOSS_MAX_X)
 	if boss_hp <= 0:
+		_begin_ending_motion()
 		foxfires.clear()
 		ground_fires.clear()
 		walk.stop_audio()
 		boss_attack = "recover"
 		boss_timer = 0.0
-		boss_rise = 0.0
 		boss_visible = true
 		if use_sets():
 			if not boss_fall.is_inside_tree():
@@ -814,30 +923,97 @@ func _white_texture(source: Texture2D) -> Texture2D:
 	white_textures[source] = result
 	return result
 
+func _breath_frame_index() -> int:
+	match boss_attack:
+		"fan_windup":
+			return clampi(int(boss_timer / BREATH_WINDUP * 8.0), 0, 7)
+		"fan_firing":
+			return 8 + clampi(int(boss_timer / (FAN_SHOT_GAP * 2.0) * 3.0), 0, 2)
+		"fan_wait":
+			return 11 + clampi(int(boss_timer / 0.4 * 5.0), 0, 4)
+	return 15
+
+func _jump_frame_index() -> int:
+	if boss_timer < JUMP_ANTICIPATION:
+		return clampi(int(boss_timer / JUMP_ANTICIPATION * 4.0), 0, 3)
+	if boss_timer < JUMP_ANTICIPATION + JUMP_FLIGHT:
+		return 4 + clampi(int((boss_timer - JUMP_ANTICIPATION) / JUMP_FLIGHT * 8.0), 0, 7)
+	return 12 + clampi(int((boss_timer - JUMP_ANTICIPATION - JUMP_FLIGHT) / JUMP_LANDING * 4.0), 0, 3)
+
+func _joined_pose(frames: Array[Texture2D], index: int) -> Texture2D:
+	# Shared drawn neutral pose: no return to the old, differently drawn sprite.
+	return MOTION_IDLE[0] if index == 0 or index == frames.size() - 1 else frames[index]
+
+func _begin_ending_motion() -> void:
+	ending_tail.clear()
+	ending_rise = boss_rise
+	if boss_attack in ["fan_windup", "fan_firing", "fan_wait", "ground_windup", "ground_burn", "teleport_pause", "teleport_recover"]:
+		var current: Texture2D = _boss_texture()
+		var frame: int = MOTION_BREATH.find(current)
+		if frame < 0:
+			ending_tail.append(MOTION_IDLE[0])
+		elif boss_attack in ["fan_windup", "ground_windup", "teleport_pause"]:
+			for i in range(frame, -1, -1):
+				ending_tail.append(_joined_pose(MOTION_BREATH, i))
+		else:
+			for i in range(frame, 16):
+				ending_tail.append(_joined_pose(MOTION_BREATH, i))
+	elif boss_attack in ["backjump", "dash", "dash_windup"]:
+		ending_tail.append(_boss_texture())
+		for i in range(10 if ending_rise > 0.0 else 12, 16):
+			ending_tail.append(_joined_pose(MOTION_JUMP, i))
+	else:
+		ending_tail.append(_boss_texture())
+		ending_tail.append(MOTION_WALK[4] if locomotion_active else MOTION_IDLE[0])
+		ending_tail.append(MOTION_IDLE[0])
+	ending_tail_duration = ending_tail.size() * 0.08
+	ending_clock = 0.0
+
+func _advance_ending_motion(delta: float) -> void:
+	if ending_clock < 0.0:
+		return
+	ending_clock += delta
+	boss_rise = ending_rise * (1.0 - smoothstep(0.0, minf(0.3, ending_tail_duration), ending_clock))
+	boss_flash = maxf(0.0, boss_flash - delta)
+
 func _boss_texture() -> Texture2D:
+	if ending_clock >= 0.0:
+		if ending_clock < ending_tail_duration and not ending_tail.is_empty():
+			return ending_tail[mini(ending_tail.size() - 1, int(ending_clock / ending_tail_duration * ending_tail.size()))]
+		var calm_time: float = ending_clock - ending_tail_duration
+		if calm_time < CALM_DURATION:
+			return _joined_pose(MOTION_CALM, clampi(int(calm_time / CALM_DURATION * 16), 0, 15))
+		return MOTION_IDLE[int((calm_time - CALM_DURATION) * 6.0) % 8]
 	if phase != "battle":
-		return BOSS
-	if boss_attack in ["backjump", "dash"]:
-		return BOSS_JUMP
-	if boss_attack == "fan_windup":
-		return BOSS_BREATH[0 if boss_timer < _windup() * 0.5 else 1]
-	if boss_attack == "fan_firing":
-		return BOSS_BREATH[2 if boss_timer < FAN_SHOT_GAP else 3]
-	if boss_attack == "fan_wait":
-		return BOSS_BREATH[4 if boss_timer < 0.35 else 5]
+		return MOTION_IDLE[int(feedback_clock * 6.0) % 8]
+	if boss_attack == "backjump":
+		return _joined_pose(MOTION_JUMP, _jump_frame_index())
+	if boss_attack == "dash_windup":
+		return _joined_pose(MOTION_JUMP, clampi(int(boss_timer / _windup() * 4), 0, 3))
+	if boss_attack == "dash":
+		return _joined_pose(MOTION_JUMP, 4 + int(boss_timer * 16) % 3)
+	if boss_attack in ["fan_windup", "fan_firing", "fan_wait"]:
+		return _joined_pose(MOTION_BREATH, _breath_frame_index())
 	if boss_attack == "sweep_windup":
 		return BOSS_BREATH[0 if boss_timer < SWEEP_WARNING * 0.5 else 1]
 	if boss_attack == "sweep":
 		return BOSS_BREATH[3]
 	if boss_attack == "ground_windup":
-		return BOSS_BREATH[5 if boss_timer < 0.3 else 0]
+		return _joined_pose(MOTION_BREATH, clampi(int(boss_timer / GROUND_WARNING * 8), 0, 7))
 	if boss_attack == "ground_burn":
-		return BOSS_BREATH[4 if boss_timer < 0.55 else 5]
-	if boss_attack in ["teleport_pause", "teleport_recover"] or boss_attack == "recover" and not foxfires.is_empty() and boss_timer < 0.18:
-		return BOSS_BREATH[4]
-	if boss_attack == "approach":
-		return BOSS_WALK[int(boss_walk_clock * 8.0) % 3]
-	return BOSS
+		return _joined_pose(MOTION_BREATH, 8 + clampi(int(boss_timer / GROUND_ACTIVE * 8), 0, 7))
+	if boss_attack == "teleport_pause":
+		return _joined_pose(MOTION_BREATH, clampi(int(boss_timer / 0.6 * 8), 0, 7))
+	if boss_attack == "teleport_recover":
+		return _joined_pose(MOTION_BREATH, 8 + clampi(int(boss_timer / 0.65 * 8), 0, 7))
+	if boss_attack == "recover" and recovery_from == "dash":
+		return _joined_pose(MOTION_JUMP, 12 + clampi(int(boss_timer / 0.4 * 4), 0, 3))
+	if boss_attack == "approach" and locomotion_active:
+		# Two closing poses settle both feet before the next anticipation starts.
+		var sequence: Array[int] = [0,1,2,3,4,5,6,7,4,0]
+		var frame: int = sequence[clampi(int(boss_timer / WALK_CYCLE * 10), 0, 9)]
+		return MOTION_IDLE[0] if frame == 0 else MOTION_WALK[frame]
+	return MOTION_IDLE[int(feedback_clock * 6.0) % 8]
 
 func _draw() -> void:
 	weather.draw(self)
@@ -859,7 +1035,7 @@ func _draw() -> void:
 		for i in 5:
 			draw_circle(marker + Vector2(i * 12 - 24, -4 - sin(boss_timer * 8 + i) * 3), 2, FIRE_LILAC)
 	if phase == "battle" and boss_attack == "teleport_pause" and boss_timer < 0.4:
-		var trail_pose := _white_texture(BOSS_BREATH[4])
+		var trail_pose := _white_texture(MOTION_BREATH[10])
 		var travel := teleport_landing - teleport_origin.x
 		if absf(travel) > 1.0:
 			var rect := Rect2(-trail_pose.get_width() * 0.5, -trail_pose.get_height(), trail_pose.get_width(), trail_pose.get_height())
@@ -879,10 +1055,10 @@ func _draw() -> void:
 		draw_set_transform(Vector2(roundf(boss_x), roundf(FLOOR - boss_rise)) + boss_fall.offset(), boss_fall.lean(), Vector2(boss_facing, 1) * boss_fall.sink())
 		draw_texture_rect(boss_texture, Rect2(-boss_texture.get_width() / 2.0, -boss_texture.get_height(), boss_texture.get_width(), boss_texture.get_height()), false)
 		draw_set_transform(Vector2.ZERO)
-	if boss_attack == "fan_windup":
+	if boss_attack == "fan_windup" and boss_timer >= BREATH_WINDUP * 0.5:
 		var hand := _hand_position()
-		_purple_fire(hand, boss_facing, 0.5 + 0.5 * boss_timer / _windup())
-		draw_arc(hand, 16.0, 0, TAU, 18, Color(FIRE_LILAC, 0.35 + 0.5 * boss_timer / _windup()), 2.0)
+		_purple_fire(hand, boss_facing, 0.3 + 0.5 * boss_timer / BREATH_WINDUP)
+		draw_arc(hand, 16.0, 0, TAU, 18, Color(FIRE_LILAC, 0.25 + 0.5 * boss_timer / BREATH_WINDUP), 2.0)
 	if boss_attack == "dash_windup":
 		var from := Vector2(boss_x, FLOOR - 5)
 		var to := from + Vector2(boss_facing * 90, 0)
@@ -917,6 +1093,7 @@ func _draw() -> void:
 	walk.draw_shadow(self, player, hero_moves.ground_below())
 	# One of her drawn moves, body and umbrella together; otherwise her usual pose below.
 	var moved: bool = turn_time < 0.0 and hero_moves.draw(self, player, player_flash > 0.0)
+	dash_feedback.paint(self)
 	if player_flash > 0.0 or invincible <= 0.0 or int(invincible * 12.0) % 2 == 0:
 		draw_set_transform(Vector2(roundf(player.x), roundf(player.y)), 0.0, Vector2(1 if turn_time >= 0.0 else facing, 1))
 		if not moved and not silk_guard.presenting():

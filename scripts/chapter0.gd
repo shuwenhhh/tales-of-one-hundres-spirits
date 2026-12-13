@@ -1,5 +1,6 @@
 extends Node2D
 
+var dash_feedback = preload("res://scripts/dash_feedback.gd").new()
 const CHEST := preload("res://assets/chapter0/encounter/chest.png")
 const SPIRIT := preload("res://assets/chapter0/encounter/spirit.png")
 const GIRL := preload("res://assets/chapter1/pixel/girl/pose_0.png")
@@ -8,6 +9,8 @@ const TRANSFORM_TIME := 1.15
 const FONT := preload("res://assets/chapter1/chinese.ttc")
 const BOX := Rect2(565, 352, 103, 65)
 const FLOOR_Y := 435.0
+const JUMP_SPEED := 355.0
+const GRAVITY := 940.0
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const CANOPY := preload("res://assets/chapter0/encounter/sky_canopy.png")
 const TRANSITION := preload("res://scripts/scene_transition.gd")
@@ -34,6 +37,8 @@ const RIDDLE_ANSWER := 1
 var crossed: Array = []
 var elapsed := 0.0
 var x := 125.0
+var player_y := FLOOR_Y
+var vy := 0.0
 var facing := 1
 var spirit_x := 0.0
 var hop_phase := 0.0
@@ -71,6 +76,7 @@ func _ready() -> void:
 	catch_audio.volume_db = -4.0
 	miss_audio.stream = load("res://assets/audio/rain/drop_miss.wav")
 	miss_audio.volume_db = -8.0
+	add_child(dash_feedback)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	JOURNEY.remember_chapter(scene_file_path)
 	JOURNEY.apply_preferences()
@@ -83,6 +89,8 @@ func in_reach() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 	var key: bool = event is InputEventKey and event.pressed and not event.echo
+	if phase in [Phase.WAITING, Phase.RAIN, Phase.FINISHED] and event.is_action_pressed(&"jump") and player_y >= FLOOR_Y - 1.0:
+		vy = -JUMP_SPEED
 	if phase == Phase.RAIN and key and event.physical_keycode == KEY_SHIFT and dash_cooldown <= 0:
 		dash_dir = facing
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
@@ -91,7 +99,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			dash_dir = 1
 		dash_left = 0.18
 		dash_cooldown = 0.8
-	elif phase == Phase.WAITING and in_reach() and click and BOX.grow(4).has_point(make_input_local(event).position):
+	elif phase == Phase.WAITING and player_y >= FLOOR_Y - 1.0 and in_reach() and click and BOX.grow(4).has_point(make_input_local(event).position):
 		phase = Phase.RIDDLE
 		walk.advance(0, true)
 		show_riddle()
@@ -164,7 +172,12 @@ func _physics_process(delta: float) -> void:
 		speed = dash_dir * 470.0
 		dash_left = maxf(0, dash_left - delta)
 	x = clampf(x + speed * delta, 20, 940)
-	walk.advance(x - old_x, true)
+	vy += GRAVITY * delta
+	player_y += vy * delta
+	if player_y >= FLOOR_Y:
+		player_y = FLOOR_Y
+		vy = 0.0
+	walk.advance(x - old_x, player_y >= FLOOR_Y)
 	if phase == Phase.FINISHED and x >= 936 and not leaving:
 		leaving = TRANSITION.start(get_tree(), "res://scenes/chapter_intro.tscn") == OK
 	if phase == Phase.RAIN:
@@ -182,6 +195,8 @@ func advance_rain(delta: float) -> void:
 			drop_time = 0
 			if caught == SKY_X.size():
 				phase = Phase.REJOICE
+				player_y = FLOOR_Y
+				vy = 0.0
 				walk.advance(0, true)
 				spirit_x = x + 52 if x < 880 else x - 52
 				facing = 1 if spirit_x > x else -1
@@ -191,7 +206,7 @@ func advance_rain(delta: float) -> void:
 	drop_time += delta
 	var pos := drop_position()
 	var dx := absf(pos.x - x)
-	var roof_y := FLOOR_Y - 87 + 19 * dx / 36
+	var roof_y := player_y - 87 + 19 * dx / 36
 	if dx <= 36 and previous.y <= roof_y and pos.y >= roof_y:
 		catch_audio.pitch_scale = CATCH_PITCH[caught % CATCH_PITCH.size()]
 		catch_audio.play()
@@ -209,6 +224,7 @@ func advance_rain(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	$Courtyard.advance(delta, x, phase in [Phase.UNFURL, Phase.RAIN], dialogue.visible)
+	dash_feedback.advance(delta, dash_left > 0.0, Vector2(x, player_y), facing, GIRL)
 	elapsed += delta
 	rain_bgm.update(phase >= Phase.UNFURL and not leaving, delta)
 	if phase == Phase.OPENING and elapsed >= 0.30:
@@ -266,8 +282,9 @@ func _draw() -> void:
 			var squash := sin(PI * clampf((hop_phase - 0.78) / 0.22, 0, 1))
 			walk.draw_shadow(self, foot, FLOOR_Y)
 			draw_spirit(foot, 1, 1.0 + 0.045 * arc - 0.09 * squash)
-	walk.draw_shadow(self, Vector2(x, FLOOR_Y), FLOOR_Y)
-	draw_set_transform(Vector2(roundf(x), FLOOR_Y), 0, Vector2(facing, 1))
+	walk.draw_shadow(self, Vector2(x, player_y), FLOOR_Y)
+	dash_feedback.paint(self)
+	draw_set_transform(Vector2(roundf(x), roundf(player_y)), 0, Vector2(facing, 1))
 	if walk.walking:
 		walk.draw_body(self, GIRL)
 	else:
@@ -323,9 +340,9 @@ func draw_spirit(foot: Vector2, progress: float, stretch: float = 1.0) -> void:
 
 func draw_rain_game() -> void:
 	var spread := smoothstep(0.0, 0.55, elapsed) if phase == Phase.UNFURL else 1.0
-	draw_set_transform(Vector2(roundf(x), FLOOR_Y - 87))
+	draw_set_transform(Vector2(roundf(x), roundf(player_y) - 87))
 	draw_line(Vector2.ZERO, Vector2(facing * 8, 52), Color("765338"), 3)
-	draw_set_transform(Vector2(roundf(x), FLOOR_Y - 87), 0, Vector2(maxf(.1, spread), 1))
+	draw_set_transform(Vector2(roundf(x), roundf(player_y) - 87), 0, Vector2(maxf(.1, spread), 1))
 	draw_texture_rect(CANOPY, Rect2(-42,-2,84,30), false)
 	draw_set_transform(Vector2.ZERO)
 	if phase != Phase.RAIN:

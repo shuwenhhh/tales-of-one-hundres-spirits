@@ -23,12 +23,13 @@ func run() -> void:
 	game.clear_vines()
 	game.phase = "explore"
 	game.x = 155.0
-	game.boss_x = game.INTRO_TREE_X
+	game.boss_x = game.INTRO_WELL_X
 	game.boss_state = "rest"
 	game.flower_bob = 0.0
-	await capture("00_tree_idle_breathe_in")
-	game.flower_bob = 1.5
-	await capture("00_tree_idle_breathe_out")
+	game.encounter_clock = 0.0
+	await capture("00_well_looking")
+	game.encounter_clock = 3.0
+	await capture("00_well_touch_water")
 	game.phase = "peace"
 	game.grief = 0
 	game.x = 520.0

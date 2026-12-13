@@ -1,0 +1,7 @@
+idle.png — built-in ImageGen output; 3 columns x 2 rows, six frames.
+Source reference: motion/turn.png. Added for battle rest, peaceful state,
+settling after the 650 ms recovery, and dialogue. 2.6-second cycle with a
+120 ms blink; feet remain anchored. Pausing freezes the animation clock.
+
+Final generation prompt:
+Use case: identity-preserve. Production game sprite sheet: SIX consecutive frames of a peaceful breathing idle cycle, 3 columns x 2 rows, equal square cells, read left to right. Reference is existing Peach Spirit identity and exact clean cel-shaded drawing style only. Same silver-lavender bun with three peach flowers, white wide sleeves, long pink skirt, olive sash, blossom branch. ALL SIX figures face LEFT in same relaxed upright three-quarter pose, feet firmly planted at exact same baseline 94% cell height, same body scale and centered hip pivot. Branch is lowered diagonally toward left ground, held gently near hip; no combat stance, no crouching or extended attack. Frame1 exhale neutral, 2 inhale shoulders slightly rising and sleeve billowing, 3 fullest inhale sleeves lag, 4 eyelids close in soft blink while exhaling, 5 eyes reopen sleeves sway back, 6 near frame1 completing seamless loop. Make actual changing sleeve folds, hair lock and sash drape, subtle relaxed body weight shift, but fixed feet and no translation. No panels, labels, ground shadows, effects, background gradients or halos. Entire figure including branch fully contained with padding within EACH cell; character height about 85% cell. Transparent background.

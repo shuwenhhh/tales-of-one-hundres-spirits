@@ -1,6 +1,8 @@
 extends Node2D
 var feather_hud = preload("res://scripts/feather_hud.gd").new()
 
+var dash_feedback = preload("res://scripts/dash_feedback.gd").new()
+
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const FONT := preload("res://assets/chapter1/chinese.ttc")
 const LANG := preload("res://scripts/lang.gd")
@@ -92,6 +94,7 @@ const ANGRY_BALL := preload("res://assets/chapter4/paper_rush.png")
 const ACTIVE_TIME := [2.25, 2.4, 0.9]
 
 func _ready() -> void:
+	add_child(dash_feedback)
 	if not test_mode:
 		JOURNEY.remember_chapter("res://chapter4.tscn")
 		JOURNEY.apply_preferences()
@@ -271,6 +274,7 @@ func _next_line() -> void:
 func _process(delta: float) -> void:
 	feather_hud.advance(delta, hp)
 	skill_sets.tick(delta)
+	dash_feedback.advance(delta, dash_time > 0.0, player, facing, girl[3])
 	weather.advance(delta)
 	hero_moves.tick(delta)
 	if not paused and not inventory.opened:
@@ -483,6 +487,7 @@ func _draw() -> void:
 	walk.draw_shadow(self, player, hero_moves.ground_below())
 	# One of her drawn moves, body and umbrella together; otherwise her usual pose below.
 	var moved: bool = hero_moves.draw(self, player, player_flash > 0.0)
+	dash_feedback.paint(self)
 	if player_flash > 0.0 or invincible <= 0.0 or int(invincible * 12.0) % 2 == 0:
 		draw_set_transform(Vector2(roundf(player.x), roundf(player.y)), 0.0, Vector2(facing, 1))
 		if not moved and not silk_guard.presenting():

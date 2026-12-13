@@ -1,6 +1,8 @@
 extends Node2D
 var feather_hud = preload("res://scripts/feather_hud.gd").new()
 
+var dash_feedback = preload("res://scripts/dash_feedback.gd").new()
+
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const TRANSITION := preload("res://scripts/scene_transition.gd")
 const SILK_LESSON := "[silk_guard_lesson]"
@@ -161,6 +163,7 @@ static func pixel_texture(path: String) -> Texture2D:
 	return tex
 
 func _ready():
+	add_child(dash_feedback)
 	boss_rng.randomize()
 	if not test_mode:
 		JOURNEY.remember_chapter("res://chapter1.tscn")
@@ -304,7 +307,7 @@ func _unhandled_key_input(event):
 		equipped = not equipped
 		attack = 0
 		buffered_attack = 0
-	if key == KEY_SPACE and player.y >= FLOOR_Y - 1:
+	if event.is_action_pressed(&"jump") and player.y >= FLOOR_Y - 1:
 		vy = -355
 	if key == KEY_SHIFT and dash_cd <= 0:
 		var direction := int(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - int(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
@@ -394,7 +397,7 @@ func start_dialogue(lines: Array[String], next_phase: String):
 	combat_sounds.stop("silk_charge")
 	var story_breaks := PackedStringArray()
 	if next_phase == "peace" and resolve <= 0:
-		story_breaks = PackedStringArray(["I used to be a silkworm", "I made myself a little cocoon", "I thought if I waited", "I dreamed I could fly", "Someone put my cocoon", "They wanted the silk", "I suppose they had no use", "Now, take this"])
+		story_breaks = PackedStringArray(["我给自己结了一个小小的茧", "我以为，只要在里面等待得足够久", "就能长出翅膀", "我常常梦见自己飞了起来", "想去哪里", "后来有人把我的茧放进了沸水里", "他们抽出一根根细丝", "我在滚烫的水里翻涌", "我的翅膀已经伤痕累累", "那是我最快乐的时光", "也许，无法飞翔的翅膀", "它让我记得", "谢谢你", "拿着这个吧", "嗯。我把它织进了你的伞里", "试着把伞打开吧"])
 	elif next_phase == "battle":
 		story_breaks = PackedStringArray(["Hot...", "Yes. It is hot.", "Very... hot...", "AAAAAAH!!", "HOT! HOT! HOT!!", "IT BURNS!!", "The water...", "I can hear it boiling...", "Please...", "Make it stop."])
 	dialogue = dialogue_box.merge_lines(lines, 2 if next_phase == "battle" and not granny_stood else 0, story_breaks)
@@ -534,6 +537,7 @@ func retry():
 func _process(delta: float) -> void:
 	feather_hud.advance(delta, hp)
 	skill_sets.tick(delta)
+	dash_feedback.advance(delta, dash > 0.0, player, facing, frames[3])
 	weather.advance(delta)
 	hero_moves.tick(delta)
 	var frozen: bool = paused or memory_open or inventory.opened
@@ -1018,44 +1022,37 @@ func win_battle():
 	boss.y = FLOOR_Y
 	boss_state = "rest"
 	start_dialogue([
-		"Grandmother: ...Oh. It's stopped.",
-		"Xiaoyu: The spinning wheel?",
-		"Grandmother: The boiling, dear.",
-		"Xiaoyu: It's just rain now.",
-		"Grandmother: Hehe. So it is.",
-		"Xiaoyu: Grandma... what happened?",
-		"Grandmother: I used to be a silkworm.",
-		"Xiaoyu: A SILKWORM?!",
-		"Grandmother: What? Were you expecting a princess?",
-		"Xiaoyu: ...Maybe.",
-		"Grandmother: Ho ho!",
-		"Grandmother: I made myself a little cocoon.",
-		"Grandmother: I thought if I waited long enough, I'd grow wings and see the sky.",
-		"Grandmother: I dreamed I could fly wherever I pleased.",
-		"Xiaoyu: ...Did you?",
-		"Grandmother: No, dear.",
-		"Grandmother: Someone put my cocoon in boiling water.",
-		"Grandmother: They wanted the silk to make clothes.",
-		"Grandmother: I suppose they had no use for the wings.",
-		"Xiaoyu: ...That's not fair.",
-		"Grandmother: No. It wasn't.",
-		"Grandmother: But there were others, you know.",
-		"Grandmother: We were all waiting for our wings.",
-		"Grandmother: Will you remember us?",
-		"Xiaoyu: I promise.",
-		"Grandmother: Thank you, dear.",
-		"Grandmother: ...Oh, listen.",
-		"Xiaoyu: The rain?",
-		"Grandmother: It's cold.",
-		"Grandmother: How lovely.",
-		"Grandmother: Now, take this. The roads aren't safe at night.",
-		"Xiaoyu: Is this silk?",
-		"Grandmother: I wove it into your umbrella. Try opening it.",
+		"外婆：……啊，停下来了。",
+		"小语：纺车吗？",
+		"外婆：是沸腾的声音，孩子。",
+		"小语：现在只剩下雨声了。",
+		"外婆：呵呵，是啊。",
+		"小语：外婆……以前发生过什么？",
+		"外婆：我曾经是一只蚕。",
+		"外婆：我给自己结了一个小小的茧。",
+		"外婆：我以为，只要在里面等待得足够久……",
+		"外婆：就能长出翅膀，破茧而出，看见天空。",
+		"外婆：我常常梦见自己飞了起来。",
+		"外婆：想去哪里，就能飞到哪里。",
+		"小语：……后来呢？",
+		"外婆：后来有人把我的茧放进了沸水里。",
+		"外婆：他们抽出一根根细丝，将它们交错编织，做成丝绸和衣裳。",
+		"外婆：我在滚烫的水里翻涌，却发不出任何声音。",
+		"小语：……这不公平。",
+		"外婆：我的翅膀已经伤痕累累 但梦里曾经有翱翔在天空中快乐的时光",
+		"外婆：那是我最快乐的时光。",
+		"外婆：也许，无法飞翔的翅膀……也有它存在的意义。",
+		"外婆：它让我记得，自己曾经拥有过多么珍贵的梦。",
+		"外婆：谢谢你，愿意听我说完这个故事。",
+		"外婆：拿着这个吧。或许，它能修补你的雨伞。",
+		"小语：这是蚕丝吗？",
+		"外婆：嗯。我把它织进了你的伞里。",
+		"外婆：试着把伞打开吧。",
 		SILK_LESSON,
-		"Xiaoyu: The rain bounced right off.",
-		"Grandmother: It can stop more than rain. But you still need to dodge.",
-		"Xiaoyu: Thank you, Grandma!",
-		"Grandmother: Ho ho! Off you go, little one!",
+		"小语：雨被弹开了！",
+		"外婆：它能挡住的，可不只是雨。",
+		"小语：谢谢您，外婆！",
+		"外婆：希望它能陪着你，走完接下来的旅途。",
 	], "peace")
 
 func words(text: String, pos: Vector2, size: int = 16, color: Color = Color("d6dce8")):
@@ -1100,14 +1097,14 @@ func draw_story_dialogue() -> void:
 	var memory_column := -1
 	var memory_subject: Texture2D
 	if aftermath:
-		if line.contains("I used to be a silkworm"):
+		if line.contains("我曾经是一只蚕"):
 			memory_subject = story_silkworm
-		elif line.contains("little cocoon"):
+		elif line.contains("小小的茧"):
 			memory_subject = story_cocoon
-		if line.contains("boiling water") or line.contains("silk to make clothes"):
+		if line.contains("放进了沸水里") or line.contains("交错编织"):
 			memory_column = 2
-	var free_flight: bool = aftermath and line.contains("I dreamed I could fly")
-	var sky_dream: bool = aftermath and line.contains("I'd grow wings and see the sky")
+	var free_flight: bool = aftermath and line.contains("梦见自己飞了起来")
+	var sky_dream: bool = aftermath and line.contains("破茧而出，看见天空")
 	if memory_subject != null:
 		var size := memory_subject.get_size()
 		size *= 246.0 / maxf(size.x, size.y)
@@ -1372,6 +1369,7 @@ func draw_hero():
 	walk.draw_shadow(self, player, FLOOR_Y)
 	# One of her drawn moves, body and umbrella together; otherwise her usual pose below.
 	var moved: bool = equipped and hero_moves.draw(self, player + world_offset, false)
+	dash_feedback.paint(self)
 	world_transform(player+body_offset, lean, Vector2(direction, 1))
 	if not moved and not silk_guard.presenting():
 		if pose == 0 and attack <= 0 and walk.walking and moving:

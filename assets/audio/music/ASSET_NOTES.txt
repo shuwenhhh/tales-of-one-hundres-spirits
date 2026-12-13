@@ -1,0 +1,17 @@
+Chapter 2 Peach Spirit battle audio
+
+Source supplied by the user and explicitly requested as in-game combat music:
+https://muse.ai/files/1348124088385158/4670473536613944/agrw56ltjvyecorrqzx5qkbg/peach-spirit-umbrella-rain-audio.mp3
+
+peach-spirit-umbrella-rain-source.mp3 preserves the provided file (24 kHz,
+mono, approximately 10 seconds). No claim of ownership is made.
+peach-spirit-battle-loop.wav is a PCM playback derivative: 0.4-second linear
+tail/head crossfade, rotated to begin at source time 0.4 seconds, approximately
+9.6 seconds per loop. The original remains available for later re-editing.
+
+Only Chapter 2 combat plays this track. Starts/restarts on battle entry,
+fades in over 0.6 seconds at -16 dB, pauses with the pause menu, fades out over
+1.2 seconds on victory/failure/dialogue, and is freed on scene exit.
+Hit stop freezes character motion but does not interrupt the music.
+Existing impact and attack sound effects remain triggered by gameplay.
+Uses the Master bus so the existing global mute preference applies.
