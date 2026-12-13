@@ -1,13 +1,13 @@
 extends RefCounted
 
-# What makes each chapter's stage feel alive. The stage itself is one painting
-# (assets/effects/scenes/stage_<n>.png); this script moves parts of it and adds
+# What makes each chapter's stage feel alive. The stage itself is one painting;
+# this script moves parts of it and adds
 # things that drift through it:
 #   - a shader that swings what hangs (lanterns, wind chimes, flower clusters),
 #     flutters ribbons and banners, ripples water, bobs the foxfire wisps and
 #     makes distant windows twinkle, each inside its own rectangle;
 #   - glows over flames, the moon and the lotus, which flicker or breathe;
-#   - drifting things drawn in code: petals, fireflies, bamboo leaves, sparks, steam;
+#   - drifting things drawn in code: petals, fireflies, bamboo leaves, sparks;
 #   - a layer of mist that slides from side to side.
 # Everything is drawn behind the actors and none of it touches the fight.
 
@@ -41,14 +41,10 @@ const PARTS := {
 		[199, 194, 236, 273, 2, SWING], [810, 215, 845, 289, 2.2, SWING],
 	],
 	4: [
-		[210, 12, 270, 120, 6, SWING], [333, 10, 384, 94, 6, SWING], [456, 4, 534, 114, 7, SWING],
-		[598, 0, 664, 98, 6, SWING], [736, 0, 790, 82, 6, SWING], [403, 94, 444, 157, 5, SWING],
-		[480, 106, 527, 170, 5, SWING], [560, 113, 594, 174, 5, SWING], [633, 118, 672, 174, 5, SWING],
-		[706, 118, 737, 177, 5, SWING], [263, 153, 300, 230, 5, SWING], [320, 186, 350, 237, 4, SWING],
-		[461, 180, 499, 250, 5, SWING], [658, 153, 695, 230, 5, SWING], [571, 226, 598, 272, 4, SWING],
-		[196, 184, 240, 287, 5, FLUTTER], [728, 184, 774, 290, 5, FLUTTER], [153, 197, 182, 297, 5, FLUTTER],
-		[276, 277, 307, 344, 4, FLUTTER], [643, 290, 687, 367, 5, FLUTTER], [306, 320, 330, 377, 4, FLUTTER],
-		[0, 424, 960, 446, 1.5, RIPPLE], [495, 300, 645, 385, 0, TWINKLE], [322, 248, 402, 276, 0, TWINKLE],
+		# Lanterns on the silk drapes and the reflections below the bridge.
+		[437, 299, 461, 349, 2, SWING], [553, 307, 572, 344, 1.5, SWING],
+		[782, 299, 805, 349, 2, SWING],
+		[539, 428, 596, 448, 1, RIPPLE], [651, 428, 699, 448, 1, RIPPLE],
 	],
 }
 
@@ -64,13 +60,10 @@ const LIGHTS := {
 		[103, 173, 56, Color("ff793a"), "flame"], [906, 152, 53, Color("ff793a"), "flame"],
 		[218, 223, 25, Color("ff7742"), "flame"], [828, 243, 24, Color("ff7742"), "flame"],
 		[188, 309, 54, Color("ffbd65"), "flame"], [916, 365, 27, Color("ffd07a"), "flame"]],
-	4: [[700, 65, 76, Color("fff0c8"), "moon"], [240, 55, 56, Color("ffd27a"), "flame"], [357, 52, 50, Color("7ad8ff"), "flame"],
-		[495, 45, 66, Color("ff8a5a"), "flame"], [630, 28, 60, Color("ffd27a"), "flame"], [762, 30, 54, Color("ff8a5a"), "flame"],
-		[55, 218, 46, Color("ffc27a"), "flame"], [818, 255, 46, Color("ffc27a"), "flame"]],
+	4: [[728, 54, 34, Color("ffddb4"), "moon"], [449, 317, 17, Color("ffd098"), "flame"],
+		[563, 319, 13, Color("ffd098"), "flame"], [618, 322, 10, Color("ffd098"), "flame"],
+		[686, 322, 10, Color("ffd098"), "flame"], [794, 317, 17, Color("ffd098"), "flame"]],
 }
-
-# Steam rises from the two pots of the food stall in chapter four.
-const POTS := [Vector2(742, 366), Vector2(788, 362)]
 
 static var layers: Dictionary = {}
 static var glow: GradientTexture2D
@@ -92,7 +85,7 @@ static func chance(index: int, salt: float) -> float:
 # `shade` darkens the top edge a little, where chapter two's labels sit.
 static func backdrop(chapter: int, shade := 0.0) -> Sprite2D:
 	var sprite := Sprite2D.new()
-	sprite.texture = layer("stage", chapter)
+	sprite.texture = load("res://assets/chapter4/rain_market.png") if chapter == 4 else layer("stage", chapter)
 	sprite.centered = false
 	sprite.scale = Vector2(960.0 / sprite.texture.get_width(), 540.0 / sprite.texture.get_height())
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if chapter == 3 else CanvasItem.TEXTURE_FILTER_NEAREST
@@ -263,18 +256,13 @@ static func sparks(canvas: CanvasItem, now: float, chapter: int) -> void:
 		spot(canvas, at, Vector2(6, 6), Color(0.5, 0.78, 1.0, 0.55 * fade))
 		canvas.draw_rect(Rect2(at.round() - Vector2(1, 1), Vector2(2, 2)), Color(0.82, 0.94, 1.0, fade))
 
-static func steam(canvas: CanvasItem, now: float) -> void:
-	for pot in POTS.size():
-		for index in 7:
-			var life := fposmod(now * 0.23 + index / 7.0 + pot * 0.07, 1.0)
-			var at: Vector2 = POTS[pot] + Vector2(sin(life * 5.0 + index * 1.9 + pot) * (6.0 + life * 16.0) + life * 14.0, -life * 118.0)
-			var size := 9.0 + life * 26.0
-			spot(canvas, at, Vector2(size, size * 0.85), Color(0.96, 0.95, 0.9, 0.34 * (1.0 - life) * minf(1.0, life * 5.0)))
-
 # After the background, before the actors.
 static func draw_air(canvas: CanvasItem, chapter: int) -> void:
 	var now := clock()
 	draw_lights(canvas, chapter)
+	if chapter == 4:
+		# The market painting already has mist between its distant ridges.
+		return
 	if chapter == 1:
 		falling(canvas, now, 16, 4.5, 34.0, -30.0, [Color("f3c4d6"), Color("e6a9c4"), Color("f8dbe4")])
 	elif chapter == 2:
@@ -282,8 +270,6 @@ static func draw_air(canvas: CanvasItem, chapter: int) -> void:
 	elif chapter == 3:
 		sparks(canvas, now, chapter)
 		falling(canvas, now, 12, 6.0, 22.0, 16.0, [Color("5f8f7a"), Color("3f6f66"), Color("86ad8c")])
-	elif chapter == 4:
-		steam(canvas, now)
 	var air := layer("air", chapter)
 	var drift := sin(now * 0.21) * DRIFT
 	# Drawn a little wider than the screen so the drift never shows an edge, and

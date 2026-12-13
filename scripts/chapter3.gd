@@ -1,4 +1,7 @@
 extends Node2D
+var feather_hud = preload("res://scripts/feather_hud.gd").new()
+
+var dash_feedback = preload("res://scripts/dash_feedback.gd").new()
 
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const BOSS := preload("res://assets/chapter3/pixel/qingyan_idle.png")
@@ -105,7 +108,7 @@ const BOSS_MAX_X := 850.0
 const BODY_GAP := 43.0
 # Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
 const MAX_BOSS_HP := 18
-const MAX_PLAYER_HP := 6
+const MAX_PLAYER_HP := 10
 const WINDUP := 0.36
 const FAN_SPEED := 260.0
 const FAN_SHOT_GAP := 0.28
@@ -234,6 +237,7 @@ var ground_hit := false
 var white_textures: Dictionary = {}
 
 func _ready() -> void:
+	add_child(dash_feedback)
 	if not test_mode:
 		JOURNEY.remember_chapter("res://chapter3.tscn")
 		JOURNEY.apply_preferences()
@@ -246,7 +250,7 @@ func _ready() -> void:
 	add_child(wedding_lanterns)
 	for i in 6:
 		girl.append(load("res://assets/chapter1/pixel/girl/pose_%d.png" % i))
-	var turn_sheet := Image.load_from_file("res://assets/chapter3/concepts/xiaoyu_turn_sheet.png")
+	var turn_sheet := preload("res://assets/chapter3/concepts/xiaoyu_turn_sheet.png").get_image()
 	var cell_width := turn_sheet.get_width() / 4
 	for i in 4:
 		var cell := turn_sheet.get_region(Rect2i(i * cell_width, 0, cell_width, turn_sheet.get_height()))
@@ -416,8 +420,10 @@ func _next_line() -> void:
 			JOURNEY.complete_chapter("res://chapter3.tscn")
 
 func _process(delta: float) -> void:
+	feather_hud.advance(delta, hp)
 	calm_sets.tick(delta)
 	fierce_sets.tick(delta)
+	dash_feedback.advance(delta, dash_time > 0.0, player, facing, girl[3])
 	weather.advance(delta)
 	hero_moves.tick(delta)
 	if not paused and not inventory.opened:
@@ -426,6 +432,8 @@ func _process(delta: float) -> void:
 			_advance_ending_motion(delta)
 			if phase == "calming" and ending_clock >= ending_tail_duration + CALM_DURATION:
 				_start_ending()
+		if hit_stop <= 0.0:
+			_advance_ending_motion(delta)
 		if hit_stop <= 0.0:
 			hit_feedback = maxf(0.0, hit_feedback - delta)
 		shake_time = maxf(0.0, shake_time - delta)
@@ -850,7 +858,7 @@ func _damage_player(source: Vector2 = Vector2(INF, INF), unblockable := false) -
 	player_flash = 0.15
 	_trigger_impact(player + Vector2(0, -38))
 	player.x = clampf(player.x + (1 if player.x >= boss_x else -1) * 24.0, 35.0, 925.0)
-	invincible = 1.0
+	invincible = 1.8
 	if hp <= 0:
 		phase = "failed"
 		foxfires.clear()
@@ -1094,6 +1102,7 @@ func _draw() -> void:
 	walk.draw_shadow(self, player, hero_moves.ground_below())
 	# One of her drawn moves, body and umbrella together; otherwise her usual pose below.
 	var moved: bool = turn_time < 0.0 and hero_moves.draw(self, player, player_flash > 0.0)
+	dash_feedback.paint(self)
 	if player_flash > 0.0 or invincible <= 0.0 or int(invincible * 12.0) % 2 == 0:
 		draw_set_transform(Vector2(roundf(player.x), roundf(player.y)), 0.0, Vector2(1 if turn_time >= 0.0 else facing, 1))
 		if not moved and not silk_guard.presenting():
@@ -1124,11 +1133,10 @@ func _draw() -> void:
 			draw_line(point, point + ray * 4, Color(0.65, 0.98, 1, 1 - t), 1.6, true)
 			draw_circle(point + ray * 4, 1.3, Color(0.7, 1, 1, 1 - t), true, -1, true)
 	_label("CHAPTER 3 · FOX WEDDING", Vector2(25, 34), 18)
-	_label(LANG.t("HEALTH") + "  " + "●".repeat(hp) + "○".repeat(MAX_PLAYER_HP - hp), Vector2(25, 61), 16, Color("eec9aa"))
+	feather_hud.health(self, hp, MAX_PLAYER_HP)
 	if phase == "battle":
 		_label("Foxfire", Vector2(405, 33), 16)
-		draw_rect(Rect2(350, 43, 260, 8), Color("382b3c"))
-		draw_rect(Rect2(350, 43, 260.0 * boss_hp / MAX_BOSS_HP, 8), FIRE_RED)
+		feather_hud.boss(self, float(boss_hp) / MAX_BOSS_HP)
 		(fierce_sets if boss_hp <= MAX_BOSS_HP / 2 else calm_sets).draw(self, FONT, Vector2(480, 69))
 	if phase == "explore":
 		_label("Follow the red lantern into the rain", Vector2(280, 91), 16)

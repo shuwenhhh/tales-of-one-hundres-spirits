@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="silk" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#303357" stop-opacity="1"/><stop offset=".16" stop-color="#664e76" stop-opacity="1"/><stop offset=".29" stop-color="#bd758b" stop-opacity="1"/><stop offset=".393" stop-color="#f7a698" stop-opacity="1"/><stop offset=".48" stop-color="#ffcca3" stop-opacity="1"/><stop offset=".68" stop-color="#ec9890" stop-opacity="1"/><stop offset="1" stop-color="#3b374b" stop-opacity="1"/></linearGradient>
+<radialGradient id="blush"><stop offset="0" stop-color="#ffdbab" stop-opacity=".68"/><stop offset=".57" stop-color="#ffb086" stop-opacity=".14"/><stop offset="1" stop-color="#f18d82" stop-opacity="0"/></radialGradient>
+</defs>
+<rect x="0" y="0" width="960" height="540" fill="url(#silk)"/>
+<ellipse cx="368" cy="178" rx="420" ry="257" fill="url(#blush)"/>
+<path d="M0 48Q153 72 232 53T526 37Q459 51 368 55T164 72L0 88Z" fill="#c58196" opacity="0.085"/>
+<path d="M1010 49C857 27 630 52 515 74Q418 87 309 84Q435 77 489 63Q767 17 1010 31Z" fill="#876081" opacity="0.25"/>
+<path d="M-20 174Q218 155 244 161T435 177Q213 174 -20 190Z" fill="#ffb39a" opacity="0.17"/>
+<path d="M125.2 144.5q39.9 -1.7 88.7 -0.3l-34.6 1.4Z" fill="#ffdfa6" opacity="0.027"/>
+<path d="M510.2 167.7q11.6 -2.8 25.7 -0.5l-10 2.3Z" fill="#ffdfa6" opacity="0.062"/>
+<path d="M385.4 77q30.4 -2.8 67.6 -0.5l-26.4 2.3Z" fill="#ffdfa6" opacity="0.064"/>
+<path d="M316.6 117.6q84.3 -0.7 187.3 -0.1l-73 0.6Z" fill="#ffdfa6" opacity="0.099"/>
+<path d="M539 123.5q47.4 -2.1 105.3 -0.4l-41.1 1.7Z" fill="#ffdfa6" opacity="0.033"/>
+<path d="M585.2 162.6q62.9 -2.7 139.9 -0.5l-54.6 2.2Z" fill="#ffdfa6" opacity="0.079"/>
+<path d="M680.4 218q60.5 -2.6 134.5 -0.5l-52.5 2.1Z" fill="#ffdfa6" opacity="0.094"/>
+<path d="M463.2 186.3q81.1 -1.8 180.1 -0.3l-70.2 1.4Z" fill="#ffdfa6" opacity="0.074"/>
+<path d="M524.7 163.1q30.6 -0.8 68 -0.1l-26.5 0.6Z" fill="#ffdfa6" opacity="0.047"/>
+<path d="M-122 215.1q82.2 -3 182.7 -0.5l-71.3 2.4Z" fill="#ffdfa6" opacity="0.099"/>
+<path d="M806.6 164q19.2 -2.9 42.7 -0.5l-16.7 2.4Z" fill="#ffdfa6" opacity="0.077"/>
+<path d="M771.4 185.3q63.6 -1.7 141.4 -0.3l-55.2 1.4Z" fill="#ffdfa6" opacity="0.095"/>
+<path d="M665.2 100.6q19.8 -1.6 44 -0.3l-17.2 1.3Z" fill="#ffdfa6" opacity="0.093"/>
+<path d="M-79.4 50q46.4 -2.8 103 -0.5l-40.2 2.2Z" fill="#ffdfa6" opacity="0.042"/>
+<path d="M100.3 204.1q62 -2.6 137.8 -0.5l-53.7 2.1Z" fill="#ffdfa6" opacity="0.083"/>
+<path d="M76.1 192.9q42.7 -2.3 94.8 -0.4l-37 1.9Z" fill="#ffdfa6" opacity="0.04"/>
+<path d="M213.9 147.3q42.2 -0.9 93.7 -0.2l-36.6 0.8Z" fill="#ffdfa6" opacity="0.038"/>
+<path d="M398.2 124.1q50.9 -2.1 113.2 -0.4l-44.1 1.7Z" fill="#ffdfa6" opacity="0.042"/>
+<path d="M206.5 108.1q85.4 -1.9 189.8 -0.3l-74 1.5Z" fill="#ffdfa6" opacity="0.091"/>
+<path d="M380.7 196.4q59.7 -2.6 132.8 -0.5l-51.8 2.1Z" fill="#ffdfa6" opacity="0.08"/>
+<path d="M56.3 32.2q85.7 -0.8 190.5 -0.1l-74.3 0.6Z" fill="#ffdfa6" opacity="0.03"/>
+<path d="M710.8 67q29.2 -0.5 64.8 -0.1l-25.3 0.4Z" fill="#ffdfa6" opacity="0.095"/>
+<path d="M442.7 51.8q37.9 -2.4 84.3 -0.4l-32.9 2Z" fill="#ffdfa6" opacity="0.048"/>
+<path d="M764.6 143.1q45.1 -1.6 100.3 -0.3l-39.1 1.3Z" fill="#ffdfa6" opacity="0.035"/>
+<path d="M-18.7 124.6q75.6 -1.8 168.1 -0.3l-65.6 1.5Z" fill="#ffdfa6" opacity="0.027"/>
+<path d="M208.3 28.9q75.2 -2.2 167.2 -0.4l-65.2 1.8Z" fill="#ffdfa6" opacity="0.062"/>
+<path d="M264.1 43.6q69.7 -2.2 154.8 -0.4l-60.4 1.8Z" fill="#ffdfa6" opacity="0.031"/>
+<path d="M237.6 93.3q30.8 -2.2 68.4 -0.4l-26.7 1.8Z" fill="#ffdfa6" opacity="0.085"/>
+<path d="M-173 113.9q83.5 -1.8 185.5 -0.3l-72.4 1.4Z" fill="#ffdfa6" opacity="0.095"/>
+<path d="M-22.3 62.9q87.9 -2.4 195.4 -0.4l-76.2 2Z" fill="#ffdfa6" opacity="0.076"/>
+<path d="M640.9 147.4q85.8 -2.7 190.6 -0.5l-74.3 2.2Z" fill="#ffdfa6" opacity="0.026"/>
+<path d="M553.2 88.2q69.3 -2.1 154.1 -0.4l-60.1 1.7Z" fill="#ffdfa6" opacity="0.085"/>
+<path d="M628.8 185q93.8 -1.9 208.4 -0.3l-81.3 1.5Z" fill="#ffdfa6" opacity="0.077"/>
+<path d="M477.3 92.3q52.6 -2.3 117 -0.4l-45.6 1.9Z" fill="#ffdfa6" opacity="0.082"/>
+</svg>

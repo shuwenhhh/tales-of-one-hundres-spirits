@@ -1,4 +1,7 @@
 extends Node2D
+var feather_hud = preload("res://scripts/feather_hud.gd").new()
+
+var dash_feedback = preload("res://scripts/dash_feedback.gd").new()
 
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const FONT := preload("res://assets/chapter1/chinese.ttc")
@@ -8,8 +11,8 @@ const FLOOR := 438.0
 const WALK_SPEED := 120.0
 const BOSS_X := 828.0
 # Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
-const MAX_BOSS_HP := 21
-const MAX_PLAYER_HP := 6
+const MAX_BOSS_HP := 18
+const MAX_PLAYER_HP := 10
 const FIRE_RED := Color("d94132")
 var girl: Array[Texture2D] = []
 var umbrella: Texture2D
@@ -91,6 +94,7 @@ const ANGRY_BALL := preload("res://assets/chapter4/paper_rush.png")
 const ACTIVE_TIME := [2.25, 2.4, 0.9]
 
 func _ready() -> void:
+	add_child(dash_feedback)
 	if not test_mode:
 		JOURNEY.remember_chapter("res://chapter4.tscn")
 		JOURNEY.apply_preferences()
@@ -268,7 +272,9 @@ func _next_line() -> void:
 	elif not test_mode:
 		JOURNEY.complete_chapter("res://chapter4.tscn", lines)
 func _process(delta: float) -> void:
+	feather_hud.advance(delta, hp)
 	skill_sets.tick(delta)
+	dash_feedback.advance(delta, dash_time > 0.0, player, facing, girl[3])
 	weather.advance(delta)
 	hero_moves.tick(delta)
 	if not paused and not inventory.opened:
@@ -417,7 +423,7 @@ func _damage_player(source: Vector2 = Vector2(INF, INF)) -> void:
 	player_flash = 0.15
 	_trigger_impact(player + Vector2(0, -38))
 	player.x = clampf(player.x + (1 if player.x >= boss_x else -1) * 24.0, 35.0, 925.0)
-	invincible = 1.0
+	invincible = 1.8
 	if hp <= 0:
 		phase = "failed"
 		walk.stop_audio()
@@ -481,6 +487,7 @@ func _draw() -> void:
 	walk.draw_shadow(self, player, hero_moves.ground_below())
 	# One of her drawn moves, body and umbrella together; otherwise her usual pose below.
 	var moved: bool = hero_moves.draw(self, player, player_flash > 0.0)
+	dash_feedback.paint(self)
 	if player_flash > 0.0 or invincible <= 0.0 or int(invincible * 12.0) % 2 == 0:
 		draw_set_transform(Vector2(roundf(player.x), roundf(player.y)), 0.0, Vector2(facing, 1))
 		if not moved and not silk_guard.presenting():
@@ -512,11 +519,10 @@ func _draw() -> void:
 	if phase == "battle" and stage == "warning":
 		_label(battle_quote, Vector2(clampf(boss_x - 72, 20, 710), FLOOR - 90), 15)
 	_label("CHAPTER 4 · BORROWED SMILES", Vector2(25, 34), 18)
-	_label(LANG.t("HEALTH") + "  " + "●".repeat(hp) + "○".repeat(MAX_PLAYER_HP - hp), Vector2(25, 61), 16, Color("eec9aa"))
+	feather_hud.health(self, hp, MAX_PLAYER_HP)
 	if phase == "battle":
 		_label(["开心 · 滚动", "伤心 · 弹跳", "生气 · 冲刺"][mood], Vector2(405, 33), 16)
-		draw_rect(Rect2(350, 43, 260, 8), Color("382b3c"))
-		draw_rect(Rect2(350, 43, 260.0 * boss_hp / MAX_BOSS_HP, 8), FIRE_RED)
+		feather_hud.boss(self, float(boss_hp) / MAX_BOSS_HP)
 		skill_sets.draw(self, FONT, Vector2(480, 69))
 	if phase == "explore":
 		_label("走近糖葫芦车旁的纸灯妖", Vector2(280, 91), 16)

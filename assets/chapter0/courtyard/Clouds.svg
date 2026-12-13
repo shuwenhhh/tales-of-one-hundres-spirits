@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="180" viewBox="0 16 800 180" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="mist" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#ffc5a0" stop-opacity="0"/><stop offset=".34" stop-color="#ffd1a1" stop-opacity=".84"/><stop offset=".58" stop-color="#ffdbb8" stop-opacity=".67"/><stop offset="1" stop-color="#ffbf9a" stop-opacity="0"/></linearGradient>
+<linearGradient id="veil" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#d68ba3" stop-opacity="0"/><stop offset=".28" stop-color="#d796a4" stop-opacity=".78"/><stop offset=".62" stop-color="#fbaa9d" stop-opacity=".83"/><stop offset="1" stop-color="#ec8b90" stop-opacity="0"/></linearGradient>
+</defs>
+<path d="M42 98Q138 96 162 89C176 84 204 85 211 88Q244 87 270 95L342 98Q265 102 232 100L164 103Z" fill="url(#mist)" opacity="0.4"/>
+<path d="M265 132C306 127 341 129 364 124S398 121 424 122C451 123 462 108 481 108C514 86 546 105 558 106C585 103 623 120 647 119L764 122C569 126 488 121 450 129L369 130L340 134Z" fill="url(#veil)" opacity="0.82"/>
+<path d="M372 133L441 129Q487 111 525 116Q553 115 567 120L694 124L561 126L520 130Z" fill="url(#mist)" opacity="0.56"/>
+<path d="M243 144Q300 142 324 141Q349 132 370 139L412 141L460 144L395 143L378 146Z" fill="url(#veil)" opacity="0.87"/>
+<path d="M94 166C176 171 233 143 296 164L373 166L305 168L275 173L192 170Z" fill="url(#mist)" opacity="0.6"/>
+<path d="M363 67Q419 64 450 58Q473 49 502 50C538 30 567 49 592 47L732 55Q708 78 598 67C546 69 531 59 487 63Z" fill="url(#veil)" opacity="0.31"/>
+<path d="M214.9 94q48.6 -1 108 -0.2l-42.1 0.8Z" fill="#ffdaa3" opacity="0.53"/>
+<path d="M313.6 149q41 -1 91 -0.2l-35.5 0.8Z" fill="#ffdaa3" opacity="0.53"/>
+<path d="M414.4 136q49.1 -1 109 -0.2l-42.5 0.8Z" fill="#ffdaa3" opacity="0.53"/>
+<path d="M452.5 139q24.3 -1 54 -0.2l-21.1 0.8Z" fill="#ffdaa3" opacity="0.53"/>
+<path d="M392 62q44.1 -1 98 -0.2l-38.2 0.8Z" fill="#ffdaa3" opacity="0.53"/>
+<path d="M175.7 106q34.7 -1 77 -0.2l-30 0.8Z" fill="#ffdaa3" opacity="0.53"/>
+<path d="M417.6 110q63.9 -1 142 -0.2l-55.4 0.8Z" fill="#ffdaa3" opacity="0.53"/>
+<path d="M337.2 126q36 -1 80 -0.2l-31.2 0.8Z" fill="#ffdaa3" opacity="0.53"/>
+<path d="M554 136q43.2 -1 96 -0.2l-37.4 0.8Z" fill="#ffdaa3" opacity="0.53"/>
+</svg>

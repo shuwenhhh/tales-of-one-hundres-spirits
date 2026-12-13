@@ -1,0 +1,141 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/chapter0_courtyard.gd" id="1_script"]
+[ext_resource type="Shader" path="res://assets/chapter0/courtyard/paper.gdshader" id="2_paper"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Dusk.svg" id="Dusk"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Moon.svg" id="Moon"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Clouds.svg" id="Clouds"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Peaks.svg" id="Peaks"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/TempleHill.svg" id="TempleHill"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Water.svg" id="Water"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Bridge.svg" id="Bridge"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Ferry.svg" id="Ferry"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Pine.svg" id="Pine"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Balustrade.svg" id="Balustrade"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/WingWall.svg" id="WingWall"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Paving.svg" id="Paving"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/RedGate.svg" id="RedGate"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Eaves.svg" id="Eaves"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Lantern.svg" id="Lantern"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Ferns.svg" id="Ferns"]
+[ext_resource type="Texture2D" path="res://assets/chapter0/courtyard/Lotus.svg" id="Lotus"]
+
+[sub_resource type="ShaderMaterial" id="Paper"]
+resource_local_to_scene = true
+shader = ExtResource("2_paper")
+
+[node name="Courtyard" type="Node2D"]
+z_index = -2
+texture_filter = 2
+script = ExtResource("1_script")
+
+[node name="Landscape" type="Node2D" parent="."]
+z_index = -1
+
+[node name="Dusk" type="Sprite2D" parent="Landscape"]
+position = Vector2(0, 0)
+texture = ExtResource("Dusk")
+centered = false
+
+[node name="Sky" type="Node2D" parent="Landscape"]
+
+[node name="Moon" type="Sprite2D" parent="Landscape/Sky"]
+position = Vector2(218, -44)
+texture = ExtResource("Moon")
+centered = false
+
+[node name="Clouds" type="Sprite2D" parent="Landscape/Sky"]
+position = Vector2(0, 16)
+texture = ExtResource("Clouds")
+centered = false
+
+[node name="Mountains" type="Node2D" parent="Landscape"]
+
+[node name="Peaks" type="Sprite2D" parent="Landscape/Mountains"]
+position = Vector2(-68, 125)
+texture = ExtResource("Peaks")
+centered = false
+
+[node name="Hills" type="Node2D" parent="Landscape"]
+
+[node name="TempleHill" type="Sprite2D" parent="Landscape/Hills"]
+position = Vector2(-72, 136)
+texture = ExtResource("TempleHill")
+centered = false
+
+[node name="Lake" type="Node2D" parent="Landscape"]
+
+[node name="Water" type="Sprite2D" parent="Landscape/Lake"]
+position = Vector2(-88, 253)
+texture = ExtResource("Water")
+centered = false
+
+[node name="Bridge" type="Sprite2D" parent="Landscape/Lake"]
+position = Vector2(-98, 178)
+texture = ExtResource("Bridge")
+centered = false
+
+[node name="Ferry" type="Sprite2D" parent="Landscape/Lake"]
+position = Vector2(203, 277)
+texture = ExtResource("Ferry")
+centered = false
+
+[node name="Bank" type="Node2D" parent="Landscape"]
+
+[node name="Pine" type="Sprite2D" parent="Landscape/Bank"]
+position = Vector2(-80, -10)
+texture = ExtResource("Pine")
+centered = false
+
+[node name="Manor" type="Node2D" parent="Landscape"]
+
+[node name="Balustrade" type="Sprite2D" parent="Landscape/Manor"]
+position = Vector2(-20, 316)
+texture = ExtResource("Balustrade")
+centered = false
+
+[node name="WingWall" type="Sprite2D" parent="Landscape/Manor"]
+position = Vector2(518, 273)
+texture = ExtResource("WingWall")
+centered = false
+
+[node name="Paving" type="Sprite2D" parent="Landscape/Manor"]
+position = Vector2(0, 400)
+texture = ExtResource("Paving")
+centered = false
+
+[node name="RedGate" type="Sprite2D" parent="Landscape/Manor"]
+position = Vector2(655, 95)
+texture = ExtResource("RedGate")
+centered = false
+
+[node name="Eaves" type="Sprite2D" parent="Landscape/Manor"]
+position = Vector2(552, -20)
+texture = ExtResource("Eaves")
+centered = false
+
+[node name="Lantern" type="Sprite2D" parent="Landscape/Manor"]
+position = Vector2(616, 107)
+texture = ExtResource("Lantern")
+centered = false
+offset = Vector2(-121, -46)
+
+[node name="Ferns" type="Sprite2D" parent="Landscape/Manor"]
+position = Vector2(-35, 358)
+texture = ExtResource("Ferns")
+centered = false
+
+[node name="Foreground" type="Node2D" parent="."]
+z_index = 3
+
+[node name="Lotus" type="Sprite2D" parent="Foreground"]
+position = Vector2(-105, 439)
+texture = ExtResource("Lotus")
+centered = false
+
+[node name="Paper" type="ColorRect" parent="."]
+z_index = 1
+material = SubResource("Paper")
+offset_right = 960.0
+offset_bottom = 540.0
+mouse_filter = 2
