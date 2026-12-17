@@ -31,19 +31,16 @@ func run() -> void:
 	check(game.phase == "explore", "opening does not freeze heroine in midair")
 	game.player.y = game.FLOOR
 	game._physics_process(0.016)
-	check(game.phase == "dialogue" and is_equal_approx(game.player.y, game.FLOOR), "opening starts once heroine lands")
-	check(not game.boss_visible and game.facing == 1 and "|".join(game.lines).contains("看得见我吗"), "fox calls unseen while hero looks back into rain")
-	check("|".join(game.lines).contains("我才不上当呢"), "hero refuses the first invitation to turn around")
-	check("|".join(game.lines).contains("迎亲队伍") and "|".join(game.lines).contains("犯了禁忌"), "opening explains the witnessed fox wedding taboo")
+	check(game.phase == "calling" and not game.boss_visible, "unseen call on landing")
+	game._process(4.0)
+	check(not game.dialogue_box.visible and not game.boss_visible and game.facing == 1, "refusal in scene")
+	game._process(1.2)
+	check(game.boss_visible and game.boss_x < game.player.x and not game.dialogue_box.visible, "fox appears before dialogue")
+	game._process(1.0)
+	check(game.phase == "dialogue" and game.dialogue_box.visible and game.lines[0].begins_with("青砚：怎么样"), "dialogue after turn")
+	check(not "|".join(game.lines).contains("（") and "|".join(game.lines).contains("犯了禁忌"), "opening without narration")
 	for i in game.lines.size():
-		var reveal_next: bool = game.line_index + 1 < game.lines.size() and game.lines[game.line_index + 1].begins_with("（身后静了下来")
-		if reveal_next:
-			check(not game.boss_visible, "fox remains hidden through the heroine's refusal")
 		game._next_line()
-		if game.turn_time >= 0.0:
-			game._process(1.01)
-		if reveal_next:
-			check(game.boss_visible and game.facing == -1 and game.boss_x < game.player.x - 150.0 and game.boss_x > game.player.x - 220.0, "fox appears behind heroine only when she finally turns")
 	check(game.phase == "battle" and game.boss_visible and game.facing == -1, "hero turns right toward fox before battle")
 	var start_x: float = game.boss_x
 	game._update_attacks(0.25)
@@ -163,7 +160,7 @@ func run() -> void:
 	game.boss_hp = 1
 	game._hit_boss(1)
 	check(game.phase == "dialogue" and game.after_lines == "peace" and game.foxfires.is_empty(), "victory starts ending dialogue and clears foxfires")
-	check("|".join(game.lines).contains("收下一杯喜酒") and "|".join(game.lines).contains("杯子拿着就行。酒我喝"), "ending resolves taboo through the offered cup")
+	check("|".join(game.lines).contains("收下喜酒") and "|".join(game.lines).contains("送你一壶喜酒"), "ending resolves taboo through the gift of wedding wine")
 	check("|".join(game.lines).contains("喜欢的人类姑娘") and "|".join(game.lines).contains("她今天嫁给别人") and "|".join(game.lines).contains("只要有人记得，你就一直存在") and "|".join(game.lines).contains("我记住了"), "ending links the human bride to the memory theme")
 	for i in game.lines.size():
 		game._next_line()
@@ -212,6 +209,36 @@ func run() -> void:
 	check(game._boss_texture() in game.MOTION_CALM, "ending plays the drawn calming gesture")
 	game._advance_ending_motion(3.0)
 	check(game._boss_texture() in game.MOTION_IDLE, "ending settles into matching breathing loop")
+	var shift := InputEventKey.new()
+	shift.physical_keycode = KEY_SHIFT
+	shift.pressed = true
+	for direction in [1, -1]:
+		var arena = load("res://chapter3.tscn").instantiate()
+		arena.test_mode = true
+		root.add_child(arena)
+		arena.set_physics_process(false)
+		arena.set_process(false)
+		arena.phase = "battle"
+		arena.boss_visible = true
+		arena.player.x = 35.0 if direction == 1 else 925.0
+		arena.boss_x = arena.BOSS_MIN_X if direction == 1 else arena.BOSS_MAX_X
+		arena.facing = -direction
+		arena.boss_attack = "fan_windup"
+		arena.boss_timer = -2.0
+		var origin: float = arena.boss_x
+		arena._unhandled_key_input(shift)
+		for frame in 33:
+			arena._physics_process(1.0 / 60.0)
+			if frame == 15:
+				check(not arena._stop_boss_at_player(origin), "boss rush cannot pin a rolling player")
+				arena._damage_player()
+		check((arena.player.x - origin) * direction >= arena.BODY_GAP and is_equal_approx(arena.boss_x, origin), "roll escapes corner without moving fox")
+		check(arena.hp == arena.MAX_PLAYER_HP and not arena._evading(), "roll protects through contact and ends")
+		var exit_x: float = arena.player.x
+		arena.player.x = origin + direction * 5
+		arena._keep_player_out_of_boss(exit_x)
+		check(is_equal_approx(arena.player.x, origin + direction * arena.BODY_GAP), "walking blocked after roll")
+		arena.queue_free()
 	game.combat_sounds.stop_all()
 	game.walk.stop_audio()
 	await create_timer(0.3).timeout

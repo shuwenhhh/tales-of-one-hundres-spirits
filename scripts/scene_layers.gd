@@ -40,12 +40,7 @@ const PARTS := {
 		[64, 99, 141, 282, 4, SWING], [870, 92, 940, 250, 3.6, SWING],
 		[199, 194, 236, 273, 2, SWING], [810, 215, 845, 289, 2.2, SWING],
 	],
-	4: [
-		# Lanterns on the silk drapes and the reflections below the bridge.
-		[437, 299, 461, 349, 2, SWING], [553, 307, 572, 344, 1.5, SWING],
-		[782, 299, 805, 349, 2, SWING],
-		[539, 428, 596, 448, 1, RIPPLE], [651, 428, 699, 448, 1, RIPPLE],
-	],
+	4: [],
 }
 
 # Lights: [x, y, radius, colour, kind]. A flame flickers, a moon and a lotus breathe, a wisp pulses.
@@ -60,9 +55,7 @@ const LIGHTS := {
 		[103, 173, 56, Color("ff793a"), "flame"], [906, 152, 53, Color("ff793a"), "flame"],
 		[218, 223, 25, Color("ff7742"), "flame"], [828, 243, 24, Color("ff7742"), "flame"],
 		[188, 309, 54, Color("ffbd65"), "flame"], [916, 365, 27, Color("ffd07a"), "flame"]],
-	4: [[728, 54, 34, Color("ffddb4"), "moon"], [449, 317, 17, Color("ffd098"), "flame"],
-		[563, 319, 13, Color("ffd098"), "flame"], [618, 322, 10, Color("ffd098"), "flame"],
-		[686, 322, 10, Color("ffd098"), "flame"], [794, 317, 17, Color("ffd098"), "flame"]],
+	4: [[718, 53, 34, Color("ffddb4"), "moon"], [802, 360, 15, Color("ffd098"), "flame"]],
 }
 
 static var layers: Dictionary = {}

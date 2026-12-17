@@ -10,9 +10,8 @@ const RIGHT_EXIT_X := 925.0
 
 const FLOOR := 448.0
 const WALK_SPEED := 120.0
-# Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
-const MAX_GRIEF := 18
-const MAX_PLAYER_HP := 10
+const MAX_GRIEF := 30
+const MAX_PLAYER_HP := 5
 const SECOND_PHASE_HALF := MAX_GRIEF / 2
 const BOSS_BAR_WIDTH := 310.0
 const ARENA_LEFT := 48.0
@@ -25,28 +24,21 @@ const INTRO_WELL_X := 715.0
 const WELL_SURFACE := Vector2(767.0, 392.0)
 const WELL_CYCLE := 6.0
 const CALM_BREATH_FRAME_RATE := 0.75
-const WHIP_WARNING_LEAD := 0.15
-const WHIP_RECOVERY := 0.5
-const WHIP_LONG_REACH := 340.0
-const WHIP_LOW_REACH := 340.0
+const PETAL_RANGE := 340.0
+const PETAL_APPROACH_DISTANCE := 280.0
+const PETAL_AIR_STANDOFF := 210.0
+const PETAL_AIR_TRAVEL_FRACTION := 0.75
+const METEOR_COUNT := 3
+const METEOR_WINDUP := 0.68
+const FAN_WINDUP := 0.82
+const AIR_WINDUP := 0.62
 const RAIN_BIND_DURATION := 0.65
 const REFLECT_STAGGER := 1.0
-const WHIP_AIR_REACH := 285.0
-const WHIP_AIR_STANDOFF := 170.0
-const WHIP_AIR_TRAVEL_FRACTION := 0.75
-const VINE_SCENE := preload("res://scenes/vine_attack.tscn")
-const VINE_ORIGIN_STAFF := 0
-const VINE_STAGE_DONE := 4
 # One-handed redraw: 192px cells, shared scale and foot anchor. Grips are real palms.
 const BOSS_FRAME_FOOT_Y := 182.0
 const CAST_HAND_OFFSETS := [Vector2(27,-84), Vector2(41,-107), Vector2(49,-134), Vector2(44,-131), Vector2(70,-108), Vector2(66,-86)]
-const VINE_STAFF_LONG_OFFSET := Vector2(70.0, -108.0)
-const VINE_STAFF_LOW_OFFSET := Vector2(27.0, -84.0)
-const VINE_STAFF_AIR_OFFSET := Vector2(24.0, -90.0)
 const LEAP_HAND_OFFSETS := [Vector2(21,-81), Vector2(24,-90), Vector2(25,-83), Vector2(27,-81)]
 const WALK_HAND_OFFSETS := [Vector2(21,-81), Vector2(27,-81), Vector2(26,-82), Vector2(16,-82)]
-const VINE_CRACK_PAUSE := 0.035
-const WHIP_APPROACH_DISTANCE := 280.0
 const BODY_CONTACT_RADIUS := 32.0
 const BODY_SEPARATION := 42.0
 const HURT_INVINCIBILITY := 1.8
@@ -55,10 +47,6 @@ const HURT_KNOCKBACK_TIME := 0.18
 const HIT_COMBO_WINDOW := 1.5
 const REACTION_COOLDOWN := 3.0
 const CLOSE_COUNTER_HITS := 3
-const CLOSE_COUNTER_TRIGGER_RANGE := 125.0
-const CLOSE_COUNTER_WINDUP := 0.35
-const CLOSE_COUNTER_REACH := 108.0
-const CLOSE_COUNTER_RECOVERY := 0.65
 const WALL_MARGIN := 85.0
 const BLOSSOM_CAST_DURATION := 0.9
 const BLOSSOM_RELEASE_TIME := 0.52
@@ -88,10 +76,6 @@ const SAVE := "user://chapter2_memory.cfg"
 const FLOWER := preload("res://assets/chapter2/wisteria/single_hand/idle.png")
 const GARDEN := preload("res://assets/chapter2/wisteria/garden.png")
 const FONT := preload("res://assets/chapter1/chinese.ttc")
-const HELD_VINE_LEAF := preload("res://assets/chapter2/vine/vine_sprig_b.png")
-const HELD_VINE_TIP := preload("res://assets/chapter2/vine/vine_tip.png")
-const HELD_VINE_ROOT := preload("res://assets/chapter2/vine/vine_root.png")
-const HELD_VINE_POINTS := [Vector2(0, 0), Vector2(12, 8), Vector2(25, 18), Vector2(38, 30), Vector2(42, 42), Vector2(36, 47), Vector2(27, 43)]
 
 var girl: Array[Texture2D] = []
 var girl_flash_frames: Array[Texture2D] = []
@@ -152,7 +136,7 @@ const REACTION_HAND_OFFSETS := [Vector2(32, -78), Vector2(37, -81), Vector2(14, 
 const READY_FRAME_RATE := 1.5
 const HURT_RECOIL_TIME := 0.26
 const HURT_STAGGER_TIME := 0.8
-const LANDING_CROUCH_TIME := 0.16
+const LANDING_CROUCH_TIME := 0.24
 var boss_reaction_frames: Array[Texture2D] = []
 var boss_reaction_flash_frames: Array[Texture2D] = []
 # A full eight-drawing walk cycle, shown in place of the four gameplay walk frames.
@@ -160,11 +144,8 @@ const STRIDE_FRAME_DISTANCE := 8.0
 const STRIDE_HAND_OFFSET := Vector2(24, -76)
 var boss_stride_frames: Array[Texture2D] = []
 var boss_stride_flash_frames: Array[Texture2D] = []
-# Her whip strike and her leap redrawn as eight key poses each, shown in place of the six
-# cast and four leap frames. The palm in each whip pose, for the vine's root:
-const WHIP_HAND_OFFSETS := [Vector2(34, -78), Vector2(12, -90), Vector2(-25, -91), Vector2(7, -137), Vector2(49, -117), Vector2(54, -100), Vector2(33, -49), Vector2(10, -79)]
+# Eight-drawing leap cycle for airy movement; attacks use the flower-casting poses.
 const LEAP_NEW_HAND_OFFSETS := [Vector2(33, -78), Vector2(23, -48), Vector2(33, -78), Vector2(30, -70), Vector2(27, -122), Vector2(30, -70), Vector2(30, -60), Vector2(33, -78)]
-var boss_whip_frames: Array[Texture2D] = []
 var boss_leap_new_frames: Array[Texture2D] = []
 var landing_time := 0.0
 const BOSS_TRAIL_STATES := ["leap_rise", "leap_dive", "backhop", "vault", "opening_retreat", "hover_rise", "hover_fall", "sky_fall"]
@@ -303,7 +284,6 @@ var invincible := 0.0
 var dash_invincible := 0.0
 var rain_bind_time := 0.0
 var reflect_stagger := 0.0
-var whip_followup_pending := false
 var knockback_time := 0.0
 var knockback_velocity := 0.0
 var battle_elapsed := 0.0
@@ -313,8 +293,6 @@ var boss_walk_distance := 0.0
 var boss_is_walking := false
 var last_attack := ""
 var branch_mode := ""
-var vines: Array = []
-var current_vine
 var boss_air_y := 0.0
 var boss_target_x := 0.0
 var boss_apex_x := 0.0
@@ -343,6 +321,12 @@ var reduce_shake := false
 var leap_height := 76.0
 var leap_rise_duration := 0.31
 var leap_dive_duration := 0.31
+var flower_meteors = preload("res://scripts/flower_meteors.gd").new()
+var smooth_frames = preload("res://scripts/wisteria_motion_frames.gd").new()
+var meteor_emitted: int = 0
+var meteor_pattern: String = "stream"
+var counter_petals: bool = false
+var meteor_aim: Vector2 = Vector2.ZERO
 var shots: Array[Dictionary] = []
 var hazard_blossoms: Array[Texture2D] = []
 var boss_x := INTRO_WELL_X
@@ -355,17 +339,20 @@ var paused := false
 var memory := false
 var weather = preload("res://scripts/rain_weather.gd").new()
 var backdrop: Sprite2D
+var poem_book = preload("res://scripts/wisteria_poem_book.gd").new()
+const WISTERIA_STORY = preload("res://scripts/wisteria_story.gd")
+var story_memories = preload("res://scripts/wisteria_memories.gd").new()
 var ambient_blossoms = preload("res://scripts/wisteria_breeze.gd").new()
 var test_mode := false
 # The beat after the last blow: the spirit goes down before anyone speaks.
 var boss_fall = preload("res://scripts/boss_fall.gd").new()
-# The Wisteria Spirit's skill sets: runs of her long whip, low whip and leap.
+# Every set uses flower magic: staggered comets, a spreading trio, and an airborne cast.
 var skill_sets = preload("res://scripts/boss_sets.gd").new([
-	["垂藤", ["long", "long", "low"]],
-	["落花", ["air", "low", "long"]],
-	["缠枝", ["low", "long", "low"]],
-	["风起", ["long", "air", "air"]],
-	["水袖", ["low", "air", "long", "long"]],
+	["拈花引星", ["stream", "stream", "fan"]],
+	["回袖散芳", ["fan", "air", "stream"]],
+	["凌空落英", ["air", "stream", "fan"]],
+	["香风流萤", ["stream", "air", "air"]],
+	["花影回旋", ["fan", "stream", "air", "stream"]],
 ])
 
 # Checks run with the weighted choice they were written for; a real fight
@@ -406,6 +393,7 @@ func _ready() -> void:
 	# Chapter Two follows the silk-umbrella lesson; direct chapter launches need it too.
 	silk_guard.setup(true)
 	inventory.mount(self)
+	poem_book.mount(self)
 	WishTrail.attach(self, 2)
 	for i in 6:
 		var pose_texture: Texture2D = load("res://assets/chapter1/pixel/girl/pose_%d.png" % i)
@@ -446,7 +434,6 @@ func _ready() -> void:
 			frames.append(load("res://assets/chapter1/pixel/girl/%s/%s_%02d.png" % [move, move, frame]))
 		moves[move] = frames
 	for frame in 8:
-		boss_whip_frames.append(load("res://assets/chapter2/wisteria/whip/whip-%02d.png" % frame))
 		boss_leap_new_frames.append(load("res://assets/chapter2/wisteria/leap/leap-%02d.png" % frame))
 	for frame in 8:
 		var stride_texture: Texture2D = load("res://assets/chapter2/wisteria/walk/walk-%02d.png" % frame)
@@ -501,7 +488,16 @@ func make_hazard_blossom(tint: int) -> Texture2D:
 			image.set_pixel(px, py, color)
 	return ImageTexture.create_from_image(image)
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if poem_book.try_open(make_input_local(event).position):
+			walk.stop_audio()
+			combat_sounds.stop_all()
+			get_viewport().set_input_as_handled()
+
 func _unhandled_key_input(event: InputEvent) -> void:
+	if poem_book.opened:
+		return
 	if event is InputEventKey and event.physical_keycode == KEY_SPACE and not event.echo:
 		jump_key_down = event.pressed
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -571,7 +567,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key in [KEY_SPACE, KEY_SHIFT]:
 		silk_guard.interrupt_close()
 	if key == KEY_E and absf(x - boss_x) < 115.0 and phase == "peace":
-		start_lines(["Wisteria Spirit: Do the blossoms look lovely today?", "Xiaoyu: Very lovely.", "Wisteria Spirit: Good. Next time you come, I'll look up."], "peace")
+		start_lines(WISTERIA_STORY.AGAIN, "peace", true)
 		return
 	if key == KEY_SPACE:
 		if on_ground():
@@ -629,42 +625,40 @@ func start_attack() -> void:
 	swing_played = false
 
 func meet_wisteria() -> void:
-	if phase != "explore":
+	# The private poem must have been opened before the well encounter can begin.
+	if phase != "explore" or poem_book.open_count == 0 or poem_book.opened:
 		return
 	dash_time = 0.0
 	attack_time = 0.0
-	start_lines([
-		"Xiaoyu: I think there's someone in the well.",
-		"Wisteria Spirit: Shh... Don't wrinkle the water.",
-		"Xiaoyu: Is that his reflection?",
-		"Wisteria Spirit: He used to come here every day to read poetry.",
-		"Xiaoyu: Did you ever speak to him?",
-		"Wisteria Spirit: No. I kept waiting for the blossoms to look a little lovelier.",
-		"Xiaoyu: But he isn't coming back, is he?",
-		"Wisteria Spirit: Just a little longer. When the water settles, he'll be here.",
-	], "battle")
+	start_lines(WISTERIA_STORY.OPENING, "battle", true)
 
-func start_lines(text: Array[String], next: String) -> void:
+func start_lines(text: Array[String], next: String, keep_lines: bool = false) -> void:
 	silk_guard.cancel()
 	walk.advance(0.0, false)
-	lines = dialogue_box.merge_lines(text)
+	lines = preload("res://scripts/dialogue_box.gd").merge_lines(text, text.size() if keep_lines else 0)
 	line = 0
 	after_lines = next
 	phase = "dialogue"
 	shots.clear()
-	dialogue_box.show_line(lines[0])
+	show_story_line()
 	if not test_mode:
 		if next == "battle":
 			JOURNEY.meet_chapter("res://chapter2.tscn", text)
 		elif next == "peace" and grief <= 0:
 			JOURNEY.complete_chapter("res://chapter2.tscn", text)
 
+func show_story_line() -> void:
+	var raw: String = lines[line]
+	dialogue_box.show_line(raw)
+	story_memories.show_memory(WISTERIA_STORY.memory_for(raw))
+
 func next_line() -> void:
 	line += 1
 	if line < lines.size():
-		dialogue_box.show_line(lines[line])
+		show_story_line()
 	else:
 		dialogue_box.hide()
+		story_memories.show_memory("")
 		phase = after_lines
 		if phase == "battle":
 			begin_battle()
@@ -677,10 +671,10 @@ func next_line() -> void:
 
 func begin_battle() -> void:
 	skill_sets.reset()
-	clear_vines()
+	counter_petals = false
+	flower_meteors.items.clear()
 	rain_bind_time = 0.0
 	reflect_stagger = 0.0
-	whip_followup_pending = false
 	dash_invincible = 0.0
 	battle_elapsed = 0.0
 	boss_time = 0.0
@@ -700,15 +694,17 @@ func begin_battle() -> void:
 		opening_goal_x = clampf(x - away * OPENING_SAFE_DISTANCE, ARENA_LEFT, ARENA_RIGHT)
 
 func _process(delta: float) -> void:
+	var near_book: bool = absf(x - poem_book.BOOK_RECT.get_center().x) < 115.0 and y >= FLOOR - 8.0
+	poem_book.advance(delta, near_book, phase in ["explore", "battle", "peace"] and not paused and not inventory.opened)
 	feather_hud.advance(delta, hp)
 	skill_sets.tick(delta)
-	if not paused and not inventory.opened:
+	if not paused and not inventory.opened and not poem_book.opened:
 		ambient_blossoms.advance(delta)
 		(backdrop.material as ShaderMaterial).set_shader_parameter("breeze_clock", ambient_blossoms.clock)
 	dash_feedback.advance(delta, dash_time > 0.0, Vector2(x, y), facing, girl[3])
 	weather.advance(delta)
-	battle_bgm.update(phase == "battle", delta, paused or inventory.opened)
-	var frozen: bool = paused or inventory.opened
+	battle_bgm.update(phase == "battle", delta, paused or inventory.opened or poem_book.opened)
+	var frozen: bool = paused or inventory.opened or poem_book.opened
 	fx_layer.visible = not frozen
 	boss_layer.visible = not inventory.opened
 	if not frozen:
@@ -734,7 +730,8 @@ func _process(delta: float) -> void:
 	var offset := Vector2(sin(feedback_clock * 95.0) * 3.0, cos(feedback_clock * 113.0) * 1.7) * strength
 	get_viewport().canvas_transform = Transform2D(0.0, offset.round())
 	queue_redraw()
-	dialogue_box.visible = phase == "dialogue" and not paused and not inventory.opened
+	dialogue_box.visible = phase == "dialogue" and not paused and not inventory.opened and not poem_book.opened
+	story_memories.advance(delta, dialogue_box.visible)
 	portraits.tick(delta, dialogue_box.visible, true, story_face(), story_face())
 	if portraits.on:
 		boss_layer.visible = false
@@ -742,7 +739,7 @@ func _process(delta: float) -> void:
 		next_line()
 
 func _physics_process(delta: float) -> void:
-	if paused or phase == "leaving" or inventory.opened:
+	if paused or phase == "leaving" or inventory.opened or poem_book.opened:
 		queue_redraw()
 		walk.stop_audio()
 		combat_sounds.stop_all()
@@ -905,7 +902,7 @@ func _physics_process(delta: float) -> void:
 	if phase == "peace" and grief <= 0 and x >= RIGHT_EXIT_X and (Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT) or (dash_time > 0 and facing > 0)):
 		enter_next_chapter()
 		return
-	if phase == "explore" and absf(x - boss_x) < INTRO_TRIGGER_DISTANCE and y >= FLOOR - 1.0:
+	if phase == "explore" and poem_book.open_count > 0 and absf(x - boss_x) < INTRO_TRIGGER_DISTANCE and y >= FLOOR - 1.0:
 		facing = 1 if x < boss_x else -1
 		meet_wisteria()
 		queue_redraw()
@@ -954,7 +951,6 @@ func _physics_process(delta: float) -> void:
 			heavy_hit = true
 			if grief > 1:
 				grief -= 1
-				popups.append({"at": Vector2(boss_x + randf_range(-18.0, 18.0), FLOOR - 172.0 + boss_air_y), "text": "-1", "age": 0.0})
 			apply_boss_hit()
 			if phase != "battle":
 				queue_redraw()
@@ -983,26 +979,17 @@ func _physics_process(delta: float) -> void:
 			return
 		update_boss(delta)
 		if not dash_active and boss_air_y > -55.0 and y > FLOOR - 95.0 and absf(x - boss_x) < BODY_SEPARATION:
-			if boss_state in ["rest", "whip_release", "leap_dive", "vault"] and battle_elapsed >= OPENING_GRACE and invincible <= 0.0 and absf(x - boss_x) < BODY_CONTACT_RADIUS:
+			if boss_state in ["rest", "leap_dive", "vault"] and battle_elapsed >= OPENING_GRACE and invincible <= 0.0 and absf(x - boss_x) < BODY_CONTACT_RADIUS:
 				damage_player(false)
 			x = clampf(boss_x - BODY_SEPARATION if x <= boss_x else boss_x + BODY_SEPARATION, 32.0, 925.0)
 	queue_redraw()
 
-# What is said once the water is still.
+# The poet's story is told only after the fight has settled.
 func settled_talk() -> void:
 	if phase != "settling":
 		return
 	walk.advance(0.0, false)
-	start_lines([
-		"Wisteria Spirit: The water's stirred... This time, I can't make him stay.",
-		"Xiaoyu: What did you want to tell him?",
-		"Wisteria Spirit: Please come again tomorrow night.",
-		"Wisteria Spirit: But I always stayed behind the tree.",
-		"Xiaoyu: I can sit with you for a while.",
-		"Wisteria Spirit: ...What's your name?",
-		"Xiaoyu: Xiaoyu.",
-		"Wisteria Spirit: Take care on the road, Xiaoyu.",
-	], "peace")
+	start_lines(WISTERIA_STORY.AFTER, "peace", true)
 
 func enter_next_chapter() -> void:
 	if phase == "leaving" or grief > 0:
@@ -1021,18 +1008,16 @@ func _chapter_transition_failed(error: Error) -> void:
 
 func apply_boss_hit(reflected: bool = false) -> void:
 	hit_this_swing = true
-	var from_sky: bool = boss_state in ["hover", "hover_rise", "hover_fall", "sky_fall"]
-	var armored: bool = not reflected and (boss_state == "blossom_cast" or (reflect_stagger <= 0.0 and branch_mode == "close" and is_instance_valid(current_vine) and current_vine.stage in [current_vine.Stage.WARNING, current_vine.Stage.EXTENDING, current_vine.Stage.HOLDING]))
+	var from_sky: bool = boss_state in ["hover", "hover_rise", "hover_fall", "sky_fall", "leap_rise", "air_cast", "leap_dive"]
+	var armored: bool = not reflected and (boss_state == "blossom_cast" or (counter_petals and reflect_stagger <= 0.0))
 	boss_held_hit_frame = current_boss_pose()
 	boss_held_hit_flash_frame = flash_frame_for_boss_pose(boss_held_hit_frame)
 	boss_held_hit_animated = boss_state != "rest" or boss_is_walking
 	boss_is_walking = false
-	# An interrupted spell retracts immediately and can no longer hit Xiaoyu.
+	# Interrupt unlaunched petals; flowers already in flight remain readable hazards.
 	if not armored:
-		whip_followup_pending = false
-		for vine in vines:
-			if is_instance_valid(vine):
-				vine.interrupt()
+		meteor_emitted = METEOR_COUNT
+		counter_petals = false
 	warning_played = false
 	combat_sounds.stop("silk_charge")
 	var grief_before: int = grief
@@ -1050,7 +1035,6 @@ func apply_boss_hit(reflected: bool = false) -> void:
 	# The struck drawing already leans back; the spring only adds a small jolt.
 	boss_motion.recoil(0.7 if final_blow else 0.45)
 	boss_motion.flick(Vector2(facing * 80.0, -20.0))
-	popups.append({"at": Vector2(boss_x + randf_range(-18.0, 18.0), FLOOR - 150.0 + boss_air_y), "text": "-1", "age": 0.0})
 	hit_fx.burst(boss_spark_position, facing, final_blow)
 	bloom.burst(boss_spark_position, WISTERIA, 30 if final_blow else 12, 340.0, Vector2(facing, -0.5))
 	cotton.burst(boss_spark_position + Vector2(facing * 10.0, 0.0), 50.0 if final_blow else 30.0, WISTERIA_PUFF)
@@ -1065,7 +1049,6 @@ func apply_boss_hit(reflected: bool = false) -> void:
 		boss_knockback_velocity = BOSS_HIT_KNOCKBACK_SPEED * 0.5 * (1.0 if boss_x >= x else -1.0)
 		return
 	if grief <= 0:
-		clear_vines()
 		if not test_mode:
 			JOURNEY.complete_chapter("res://chapter2.tscn")
 		phase = "settling"
@@ -1095,6 +1078,7 @@ func apply_boss_hit(reflected: bool = false) -> void:
 		reflect_stagger = 0.0
 		rain_bind_time = 0.0
 		shots.clear()
+		flower_meteors.items.clear()
 		wind_time = 0.0
 		(backdrop.material as ShaderMaterial).set_shader_parameter("gust", 0.0)
 		walk.stop_audio()
@@ -1102,6 +1086,7 @@ func apply_boss_hit(reflected: bool = false) -> void:
 	if grief_before > SECOND_PHASE_HALF and grief <= SECOND_PHASE_HALF:
 		ultimate_pending = true
 	if reflected:
+		counter_petals = false
 		reflect_stagger = REFLECT_STAGGER
 		boss_state = "ouch"
 		branch_mode = ""
@@ -1115,7 +1100,7 @@ func apply_boss_hit(reflected: bool = false) -> void:
 	# guaranteed one-second opening created by a successful umbrella reflection.
 	if reflect_stagger > 0.0:
 		return
-	# The counter has poise: extra hits still hurt, but cannot erase its warning or sweep.
+	# A retreating counter-spell has poise; extra hits still deal damage.
 	if armored:
 		return
 	if battle_elapsed - last_hit_at <= HIT_COMBO_WINDOW:
@@ -1123,23 +1108,18 @@ func apply_boss_hit(reflected: bool = false) -> void:
 	else:
 		hit_streak = 1
 	last_hit_at = battle_elapsed
-	if hit_streak >= CLOSE_COUNTER_HITS and absf(boss_x - x) <= CLOSE_COUNTER_TRIGGER_RANGE:
+	if hit_streak >= CLOSE_COUNTER_HITS and reaction_cooldown <= 0.0:
 		hit_streak = 0
 		reaction_cooldown = REACTION_COOLDOWN
 		boss_knockback_time = 0.0
 		boss_facing = -1 if x < boss_x else 1
-		clear_vines()
-		start_ground_whip("close")
-	elif hit_streak >= CLOSE_COUNTER_HITS and reaction_cooldown <= 0.0:
-		hit_streak = 0
-		reaction_cooldown = REACTION_COOLDOWN
-		boss_knockback_time = 0.0
-		boss_facing = -1 if x < boss_x else 1
-		var room_behind := boss_x - ARENA_LEFT if boss_facing > 0 else ARENA_RIGHT - boss_x
-		if room_behind <= 125.0:
-			start_boss_escape("vault", clampf(x + boss_facing * 80.0, ARENA_LEFT, ARENA_RIGHT))
+		var room_behind: float = boss_x-ARENA_LEFT if boss_facing > 0 else ARENA_RIGHT-boss_x
+		if room_behind <= 170.0:
+			start_boss_escape("vault", clampf(x+boss_facing*PETAL_AIR_STANDOFF, ARENA_LEFT, ARENA_RIGHT))
 		else:
-			start_boss_escape("backhop", clampf(boss_x - boss_facing * 120.0, ARENA_LEFT, ARENA_RIGHT))
+			start_boss_escape("backhop", clampf(boss_x-boss_facing*165.0, ARENA_LEFT, ARENA_RIGHT))
+		# She makes room before beginning a fully telegraphed flower counter.
+		counter_petals = true
 	else:
 		boss_state = "ouch"
 		branch_mode = ""
@@ -1148,15 +1128,29 @@ func apply_boss_hit(reflected: bool = false) -> void:
 		boss_knockback_time = BOSS_HIT_KNOCKBACK_TIME
 		boss_knockback_velocity = BOSS_HIT_KNOCKBACK_SPEED * (1.0 if boss_x >= x else -1.0)
 
+func smooth_jump_index() -> int:
+	var duration: float = leap_rise_duration
+	match boss_state:
+		"leap_dive": duration = leap_dive_duration
+		"hover_rise": duration = HOVER_RISE
+		"hover_fall": duration = HOVER_FALL
+		"backhop": duration = BOSS_BACKHOP_DURATION
+		"vault": duration = BOSS_VAULT_DURATION
+		"opening_retreat": duration = 0.8
+	return smooth_frames.jump_index(boss_state, boss_time, duration, landing_time)
+
 func current_boss_pose() -> Texture2D:
+	var drawn: int = smooth_jump_index()
+	if drawn >= 0:
+		return smooth_frames.jump[drawn]
+	if boss_state in ["meteor_cast", "air_cast"]:
+		return boss_cast_frames[meteor_cast_frame()]
 	if boss_state == "ouch":
 		return boss_held_hit_frame
 	if boss_state == "rest":
 		if boss_is_walking:
 			return boss_walk_frames[int(boss_walk_distance / BOSS_WALK_FRAME_DISTANCE) % boss_walk_frames.size()]
 		return boss_idle_frame
-	if boss_state in ["whip_prepare", "whip_release", "leap_whip"]:
-		return boss_cast_frames[vine_pose_frame()]
 	if boss_state in ["leap_rise", "leap_dive", "backhop", "vault", "opening_retreat"]:
 		var frame := 0
 		if boss_state == "leap_rise":
@@ -1171,34 +1165,21 @@ func current_boss_pose() -> Texture2D:
 		return boss_cast_frames[mini(int(boss_time / BLOSSOM_CAST_DURATION * 3.0), 2)]
 	return boss_idle_frame
 
-# What to draw: the gameplay pose, or one of the extra reaction drawings where
-# the fight would otherwise hold a single frame. Presentation only.
-# Which of the eight whip poses the vine's progress calls for.
-func boss_whip_frame() -> int:
-	if not is_instance_valid(current_vine):
-		return 0
-	var vine = current_vine
-	if vine.stage == vine.Stage.WARNING:
-		var wound: float = vine.elapsed / maxf(vine.warning_duration, 0.01)
-		return 0 if wound < 0.2 else (1 if wound < 0.45 else (2 if wound < 0.75 else 3))
-	if vine.stage == vine.Stage.EXTENDING:
-		return 4 if vine.elapsed < vine.warning_duration + vine.extend_duration * 0.5 else 5
-	if vine.stage == vine.Stage.HOLDING:
-		return 5
-	if vine.stage == vine.Stage.RELAXING:
-		var relax_at: float = vine.snap_time() + vine.hold_duration
-		return 6 if vine.elapsed < relax_at + vine.relax_duration * 0.6 else 7
-	return 7 if vine.stage == vine.Stage.RETRACTING else 0
-
+# Presentation uses casting, movement and reaction drawings only.
 func boss_display_pose() -> Texture2D:
+	if smooth_frames.turning and phase == "battle" and boss_state != "ouch":
+		return smooth_frames.turn[smooth_frames.turn_index()]
+	var drawn: int = smooth_jump_index()
+	if drawn >= 0:
+		return smooth_frames.jump[drawn]
+	if boss_state in ["meteor_cast", "air_cast"]:
+		return boss_cast_frames[meteor_cast_frame()]
 	if phase != "battle":
 		return current_boss_pose()
-	if boss_state in ["whip_prepare", "whip_release", "leap_whip"]:
-		return boss_whip_frames[boss_whip_frame()]
 	if boss_state == "blossom_cast":
-		return boss_whip_frames[mini(int(boss_time / BLOSSOM_CAST_DURATION * 3.0), 2)]
+		return boss_cast_frames[mini(int(boss_time/BLOSSOM_CAST_DURATION*4.0), 3)]
 	if boss_state == "gust_cast":
-		return boss_whip_frames[mini(int(boss_time / GUST_WINDUP * 4.0), 3)]
+		return boss_cast_frames[mini(int(boss_time/GUST_WINDUP*4.0), 3)]
 	if boss_state == "hover_rise":
 		return boss_leap_new_frames[2 if boss_time < HOVER_RISE * 0.4 else 3]
 	if boss_state == "hover":
@@ -1258,113 +1239,106 @@ func start_boss_escape(kind: String, target: float) -> void:
 	# A corner escape only repositions her. Every attack originates in her hand.
 
 func start_boss_leap() -> void:
-	boss_state = "leap_rise"
+	boss_state = "leap_prepare"
 	branch_mode = "air"
 	last_attack = "air"
+	meteor_pattern = "air"
+	meteor_emitted = 0
+	meteor_aim = Vector2(x, y-35.0)
+	counter_petals = false
 	boss_time = 0.0
 	boss_takeoff_x = boss_x
 	boss_facing = -1 if x < boss_x else 1
 	leap_height = randf_range(70.0, 96.0)
-	leap_rise_duration = randf_range(0.28, 0.38)
-	leap_dive_duration = randf_range(0.28, 0.38)
-	boss_target_x = clampf(x - boss_facing * WHIP_AIR_STANDOFF + randf_range(-22.0, 22.0), ARENA_LEFT, ARENA_RIGHT)
-	boss_target_x = clampf(boss_target_x, boss_x - 215.0, boss_x + 215.0)
-	boss_apex_x = lerpf(boss_takeoff_x, boss_target_x, WHIP_AIR_TRAVEL_FRACTION)
-	# Commit once to the player's body and the planned apex palm. No homing in flight.
-	var apex_hand := Vector2(boss_apex_x + boss_facing * VINE_STAFF_LONG_OFFSET.x, FLOOR - leap_height + VINE_STAFF_LONG_OFFSET.y)
-	spawn_vine(VINE_ORIGIN_STAFF, WHIP_AIR_REACH, Vector2(x, y - 35.0), VINE_STAFF_AIR_OFFSET, apex_hand)
+	leap_rise_duration = randf_range(0.40, 0.48)
+	leap_dive_duration = randf_range(0.40, 0.48)
+	boss_target_x = clampf(x-boss_facing*PETAL_AIR_STANDOFF, ARENA_LEFT, ARENA_RIGHT)
+	boss_target_x = clampf(boss_target_x, boss_x-215.0, boss_x+215.0)
+	boss_apex_x = lerpf(boss_takeoff_x, boss_target_x, PETAL_AIR_TRAVEL_FRACTION)
 
-func start_ground_whip(kind: String) -> void:
-	whip_followup_pending = kind == "long"
-	boss_state = "whip_prepare"
-	branch_mode = kind
-	last_attack = kind
-	boss_time = 0.0
+func meteor_windup() -> float:
+	return AIR_WINDUP if meteor_pattern == "air" else (FAN_WINDUP if meteor_pattern == "fan" else METEOR_WINDUP)
+
+func meteor_interval() -> float:
+	return 0.09 if meteor_pattern == "fan" else 0.19
+
+func meteor_cast_frame() -> int:
+	var windup: float = meteor_windup()
+	if boss_time < windup:
+		return mini(3, int(boss_time/windup*4.0))
+	if boss_time < windup+0.45:
+		return 4
+	return 5 if boss_time < windup+0.82 else 0
+
+func meteor_tip() -> Vector2:
+	return boss_hand_position()+Vector2(boss_facing*55.0, -22.0)
+
+func start_flower_meteors(pattern: String = "stream", counter: bool = false) -> void:
 	boss_facing = -1 if x < boss_x else 1
-	warning_played = false
-	var reach := WHIP_LOW_REACH if kind == "low" else WHIP_LONG_REACH
-	if kind == "close":
-		reach = CLOSE_COUNTER_REACH
-	var target := Vector2(x, FLOOR - 6.0 if kind == "low" else y - 35.0)
-	spawn_vine(VINE_ORIGIN_STAFF, reach, target, CAST_HAND_OFFSETS[0])
-	if kind == "low":
-		current_vine.ground_sweep = true
-		current_vine.tip_contact.disconnect(_on_vine_tip_contact)
-		current_vine.tip_contact.connect(_on_vine_tip_contact.bind(true))
-		current_vine.max_length = WHIP_LOW_REACH
-		current_vine.direction = Vector2(boss_facing * 0.45, 0.89).normalized()
-		current_vine.warning_duration = 0.4
-	if kind == "long":
-		current_vine.relax_duration = 0.12
-		current_vine.retract_duration = 0.12
-	if kind == "close":
-		current_vine.warning_duration = CLOSE_COUNTER_WINDUP
+	boss_state = "meteor_cast"
+	meteor_pattern = "fan" if pattern == "fan" else "stream"
+	branch_mode = meteor_pattern
+	last_attack = meteor_pattern
+	counter_petals = counter
+	boss_time = 0.0
+	meteor_emitted = 0
+	meteor_aim = Vector2(x, y-35.0)
+	combat_sounds.play("silk_charge")
 
-func spawn_vine(mode: int, reach: float, target: Vector2, staff_offset: Vector2, planned_release: Vector2 = Vector2(INF, INF)) -> void:
-	var marker: Marker2D = $VineOrigin
-	marker.position = Vector2(boss_x + boss_facing * staff_offset.x, FLOOR + boss_air_y + staff_offset.y)
-	var vine: Variant = VINE_SCENE.instantiate()
-	vine.origin_mode = mode
-	vine.max_length = reach
-	var release_origin := Vector2(boss_x + boss_facing * VINE_STAFF_LONG_OFFSET.x, FLOOR + boss_air_y + VINE_STAFF_LONG_OFFSET.y)
-	if not is_inf(planned_release.x):
-		release_origin = planned_release
-	if mode == VINE_ORIGIN_STAFF:
-		# Pick the length once, before motion: reaching past the locked target never stretches a segment.
-		vine.max_length = minf(reach, maxf(80.0, release_origin.distance_to(target) * (1.0 + vine.overshoot_ratio)))
-	add_child(vine)
-	vine.begin(marker.global_position, target, boss_facing, FLOOR)
-	if mode == VINE_ORIGIN_STAFF:
-		vine.hand_marker = marker
-		vine.direction = (target - release_origin).normalized()
-	vine.tip_contact.connect(_on_vine_tip_contact)
-	vine.cracked.connect(_on_vine_crack)
-	vines.append(vine)
-	current_vine = vine
+func release_flower_meteors() -> void:
+	while meteor_emitted < METEOR_COUNT and boss_time >= meteor_windup()+meteor_emitted*meteor_interval():
+		flower_meteors.launch(meteor_tip(), meteor_aim, meteor_emitted, meteor_pattern)
+		meteor_emitted += 1
+		combat_sounds.play("silk_shot")
 
-func _on_vine_tip_contact(source: Vector2, ground_sweep: bool = false) -> void:
-	if phase == "battle" and invincible <= 0.0:
-		damage_player(false, source, ground_sweep)
-
-func _on_vine_crack() -> void:
-	combat_sounds.play("silk_shot")
-	impact_pause = maxf(impact_pause, VINE_CRACK_PAUSE)
-
-func vine_pose_frame() -> int:
-	if is_instance_valid(current_vine):
-		if current_vine.ground_sweep:
-			return 0 if current_vine.stage in [current_vine.Stage.WARNING, current_vine.Stage.RETRACTING, VINE_STAGE_DONE] else 5
-		if current_vine.stage == current_vine.Stage.WARNING:
-			if current_vine.elapsed < current_vine.warning_duration * 0.25:
-				return 0
-			if current_vine.elapsed < current_vine.warning_duration * 0.55:
-				return 1
-			return 2
-		if current_vine.stage == current_vine.Stage.EXTENDING:
-			return 3 if current_vine.elapsed < current_vine.warning_duration + current_vine.extend_duration * 0.6 else 4
-		if current_vine.stage == current_vine.Stage.HOLDING:
-			return 4
-		if current_vine.stage == current_vine.Stage.RELAXING:
-			var relax_at: float = current_vine.snap_time() + current_vine.hold_duration
-			return 5 if current_vine.elapsed < relax_at + current_vine.relax_duration * 0.7 else 0
-		if current_vine.stage == current_vine.Stage.RETRACTING:
-			return 0
-	return 0
+func advance_flower_meteors(delta: float) -> void:
+	if phase != "battle":
+		flower_meteors.items.clear()
+		return
+	flower_meteors.advance(delta)
+	for meteor: Dictionary in flower_meteors.items:
+		if not meteor.alive:
+			continue
+		var previous: Vector2 = meteor.old
+		var point: Vector2 = meteor.position
+		var boss_center: Vector2 = Vector2(boss_x, FLOOR + boss_air_y - 75.0)
+		if meteor.reflected:
+			if Geometry2D.get_closest_point_to_segment(boss_center, previous, point).distance_to(boss_center) < 25.0:
+				meteor.alive = false
+				if meteor.counter:
+					apply_boss_hit(true)
+					silk_guard.remaining = 0.0
+					silk_guard.closing = 0.12
+					return
+		elif silk_guard.intercepts(previous, point, Vector2(x, y)):
+			flower_meteors.reflect(meteor, boss_center, silk_guard.claim_counter())
+			silk_guard.deflect()
+			combat_sounds.play("umbrella_hit")
+		else:
+			var body_center: Vector2 = Vector2(x, y - 35.0)
+			if Geometry2D.get_closest_point_to_segment(body_center, previous, point).distance_to(body_center) < 19.0:
+				meteor.alive = false
+				damage_player(false, previous)
+				if phase != "battle":
+					flower_meteors.items.clear()
+					return
 
 func boss_hand_offset() -> Vector2:
+	var drawn: int = smooth_jump_index()
+	if drawn >= 0:
+		return smooth_frames.JUMP_HANDS[drawn]
+	if boss_state in ["meteor_cast", "air_cast"]:
+		return CAST_HAND_OFFSETS[meteor_cast_frame()]
 	var shown_pose := boss_display_pose()
 	var reaction := boss_reaction_frames.find(shown_pose)
 	if reaction >= 0:
 		return REACTION_HAND_OFFSETS[reaction]
 	if shown_pose in boss_stride_frames:
 		return STRIDE_HAND_OFFSET
-	var whip_pose := boss_whip_frames.find(shown_pose)
-	if whip_pose >= 0:
-		return WHIP_HAND_OFFSETS[whip_pose]
 	var leap_pose := boss_leap_new_frames.find(shown_pose)
 	if leap_pose >= 0:
 		return LEAP_NEW_HAND_OFFSETS[leap_pose]
-	var offset := VINE_STAFF_LOW_OFFSET
+	var offset: Vector2 = CAST_HAND_OFFSETS[0]
 	if boss_state == "ouch":
 		var cast_frame := boss_cast_frames.find(boss_held_hit_frame)
 		var leap_frame := boss_leap_frames.find(boss_held_hit_frame)
@@ -1375,11 +1349,9 @@ func boss_hand_offset() -> Vector2:
 			offset = LEAP_HAND_OFFSETS[leap_frame]
 		elif walk_frame >= 0:
 			offset = WALK_HAND_OFFSETS[walk_frame]
-	elif boss_state in ["whip_prepare", "whip_release", "leap_whip"]:
-		var frame := vine_pose_frame()
-		offset = CAST_HAND_OFFSETS[frame]
-	elif boss_state == "blossom_cast":
-		offset = CAST_HAND_OFFSETS[mini(int(boss_time / BLOSSOM_CAST_DURATION * 3.0), 2)]
+	elif boss_state in ["blossom_cast", "gust_cast"]:
+		var duration: float = BLOSSOM_CAST_DURATION if boss_state == "blossom_cast" else GUST_WINDUP
+		offset = CAST_HAND_OFFSETS[mini(int(boss_time/duration*4.0), 3)]
 	elif boss_state == "rest" and boss_is_walking:
 		offset = WALK_HAND_OFFSETS[int(boss_walk_distance / BOSS_WALK_FRAME_DISTANCE) % boss_walk_frames.size()]
 	elif boss_state in ["leap_rise", "leap_dive", "backhop", "vault", "opening_retreat"]:
@@ -1390,43 +1362,16 @@ func boss_hand_offset() -> Vector2:
 
 # Her palm on screen, following the squash, lean and turn the body is drawn with.
 func boss_hand_position() -> Vector2:
+	if smooth_frames.turning and phase == "battle" and boss_state != "ouch":
+		return Vector2(boss_x, FLOOR+boss_air_y)+boss_motion.place(smooth_frames.turn_hand(), 1.0)
 	var offset := boss_hand_offset()
 	return Vector2(boss_x, FLOOR + boss_air_y) + boss_motion.place(Vector2(boss_facing * offset.x, offset.y), -boss_facing)
 
-func update_vine_marker() -> void:
-	$VineOrigin.position = boss_hand_position()
-
-func clear_vines() -> void:
-	for vine in vines:
-		if is_instance_valid(vine):
-			vine.queue_free()
-	vines.clear()
-	current_vine = null
-
-func advance_vines(delta: float) -> void:
-	update_vine_marker()
-	for i in range(vines.size() - 1, -1, -1):
-		if not is_instance_valid(vines[i]) or vines[i].stage == VINE_STAGE_DONE:
-			vines.remove_at(i)
-		else:
-			var guard_center := Vector2(INF, INF)
-			var low: bool = vines[i].ground_sweep
-			if not low and silk_guard.blocks_body(Vector2(x, y), Vector2(boss_x, FLOOR + boss_air_y - 50.0)):
-				guard_center = silk_guard.center(Vector2(x, y))
-			var body_center := Vector2(x, y - 8.0 if low else y - 35.0)
-			if low and y < FLOOR - 28.0:
-				body_center = Vector2(INF, INF)
-			vines[i].advance(delta, body_center, guard_center, 30.0)
-	update_vine_marker()
-	for vine in vines:
-		if is_instance_valid(vine) and vine.stage != VINE_STAGE_DONE:
-			vine.sync_hand()
-
 func choose_boss_attack(distance: float, player_airborne: bool, fierce: bool) -> String:
-	var options := ["long", "air"]
-	var weights := [6.0, 3.6 if player_airborne else (2.2 if distance >= 170.0 else 1.0)]
+	var options := ["stream", "fan", "air"]
+	var weights := [5.0, 3.2, 3.6 if player_airborne else (2.2 if distance >= 170.0 else 1.0)]
 	if fierce:
-		weights[1] *= 1.25
+		weights[2] *= 1.25
 	var total := 0.0
 	for i in options.size():
 		if options[i] == last_attack:
@@ -1437,7 +1382,7 @@ func choose_boss_attack(distance: float, player_airborne: bool, fierce: bool) ->
 		roll -= weights[i]
 		if roll < 0.0 and weights[i] > 0.0:
 			return options[i]
-	return "long"
+	return "stream"
 
 func update_boss(delta: float) -> void:
 	var elapsed_before := battle_elapsed
@@ -1471,8 +1416,6 @@ func update_boss(delta: float) -> void:
 			boss_time = 0.0
 		# Existing rain can continue; AI and counter choices remain locked below.
 	if ultimate_pending and reflect_stagger <= 0.0 and boss_state in ["rest", "recover", "ouch"] and boss_time >= 0.3:
-		clear_vines()
-		whip_followup_pending = false
 		boss_state = "blossom_cast"
 		branch_mode = "blossom"
 		boss_time = 0.0
@@ -1500,36 +1443,25 @@ func update_boss(delta: float) -> void:
 			boss_time = 0.0
 			cast_released = false
 			ultimate_pending = false
-		elif absf(boss_x - x) > WHIP_APPROACH_DISTANCE:
+		elif absf(boss_x - x) > PETAL_APPROACH_DISTANCE:
 			var walk_from := boss_x
-			boss_x = move_toward(boss_x, x - boss_facing * WHIP_APPROACH_DISTANCE, (155.0 if fierce else 130.0) * delta)
+			boss_x = move_toward(boss_x, x - boss_facing * PETAL_APPROACH_DISTANCE, (155.0 if fierce else 130.0) * delta)
 			var walked := absf(boss_x - walk_from)
 			boss_is_walking = walked > 0.0
 			boss_walk_distance += walked
-		if boss_state == "rest" and boss_time >= (0.38 if fierce else 0.52) and absf(boss_x - x) <= WHIP_LONG_REACH:
+		if boss_state == "rest" and boss_time >= (0.38 if fierce else 0.52) and absf(boss_x - x) <= PETAL_RANGE:
 			var next_mode: String = skill_sets.next() if use_sets() else choose_boss_attack(absf(boss_x - x), y < FLOOR - 35.0, fierce)
 			if next_mode == "air":
 				start_boss_leap()
 			else:
-				start_ground_whip(next_mode)
-	elif boss_state == "whip_prepare":
-		# The aim is committed; the root follows the currently drawn hand pose.
-		if not warning_played:
-			if is_instance_valid(current_vine) and boss_time >= current_vine.warning_duration - WHIP_WARNING_LEAD:
-				warning_played = true
-				combat_sounds.play("silk_charge")
-		if is_instance_valid(current_vine) and boss_time >= current_vine.warning_duration:
-			boss_state = "whip_release"
-			boss_time = 0.0
-			combat_sounds.stop("silk_charge")
-			combat_sounds.play("silk_shot")
-	elif boss_state == "whip_release" and (not is_instance_valid(current_vine) or current_vine.stage == VINE_STAGE_DONE):
-		if whip_followup_pending:
-			start_ground_whip("low")
-		else:
+				start_flower_meteors(next_mode)
+	elif boss_state == "meteor_cast":
+		release_flower_meteors()
+		if boss_time >= meteor_windup()+1.17:
+			counter_petals = false
 			boss_state = "recover"
 			boss_time = 0.0
-			recovery_duration = CLOSE_COUNTER_RECOVERY if branch_mode == "close" else WHIP_RECOVERY
+			recovery_duration = 0.75
 	elif boss_state == "blossom_cast":
 		if not cast_released and boss_time >= BLOSSOM_RELEASE_TIME:
 			cast_released = true
@@ -1607,27 +1539,36 @@ func update_boss(delta: float) -> void:
 		boss_air_y = -(48.0 if boss_state == "backhop" else 105.0) * sin(PI * escape)
 		if escape >= 1.0:
 			boss_air_y = 0.0
-			boss_state = "recover"
+			if counter_petals:
+				start_flower_meteors("fan", true)
+			else:
+				boss_state = "recover"
+				boss_time = 0.0
+				recovery_duration = 0.2
+	elif boss_state == "leap_prepare":
+		boss_air_y = 0.0
+		if boss_time >= smooth_frames.PREPARE_DURATION:
+			boss_state = "leap_rise"
 			boss_time = 0.0
-			recovery_duration = 0.2
 	elif boss_state == "leap_rise":
 		var rise := clampf(boss_time / leap_rise_duration, 0.0, 1.0)
-		boss_air_y = -leap_height * sin(rise * PI * 0.5)
-		boss_x = lerpf(boss_takeoff_x, boss_apex_x, sin(rise * PI * 0.5))
+		boss_air_y = -leap_height*smoothstep(0.0, 1.0, rise)
+		boss_x = lerpf(boss_takeoff_x, boss_apex_x, smoothstep(0.0, 1.0, rise))
 		if rise >= 1.0:
-			boss_state = "leap_whip"
+			boss_state = "air_cast"
+			combat_sounds.play("silk_charge")
 			boss_time = 0.0
 			boss_takeoff_x = boss_x
-	elif boss_state == "leap_whip":
-		# The arc reaches the locked target before the landing animation starts.
-		boss_air_y = -leap_height
-		if not is_instance_valid(current_vine) or current_vine.stage in [current_vine.Stage.RELAXING, current_vine.Stage.RETRACTING, VINE_STAGE_DONE]:
+	elif boss_state == "air_cast":
+		boss_air_y = -leap_height+sin(boss_time*2.3)*3.0
+		release_flower_meteors()
+		if boss_time >= AIR_WINDUP+0.85:
 			boss_state = "leap_dive"
 			boss_time = 0.0
 	elif boss_state == "leap_dive":
 		var dive := clampf(boss_time / leap_dive_duration, 0.0, 1.0)
-		boss_air_y = -leap_height * pow(1.0 - dive, 2.0)
-		boss_x = lerpf(boss_takeoff_x, boss_target_x, dive)
+		boss_air_y = -leap_height*(1.0-smoothstep(0.0, 1.0, dive))
+		boss_x = lerpf(boss_takeoff_x, boss_target_x, smoothstep(0.0, 1.0, dive))
 		if dive >= 1.0:
 			boss_air_y = 0.0
 			boss_state = "recover"
@@ -1644,8 +1585,8 @@ func update_boss(delta: float) -> void:
 		elif (boss_state == "ouch" and boss_time >= BOSS_HURT_STAGGER) or (boss_state == "recover" and open_window_time <= 0.0 and (recovery_duration >= OPEN_WINDOW_MIN or boss_time >= recovery_duration)):
 			boss_state = "rest"
 			boss_time = 0.0
-	advance_vines(delta)
-	# Summoned petals continue falling while she resumes close-range attacks.
+	advance_flower_meteors(delta)
+	# Rain can continue while she resumes the flower-casting patterns.
 	if fierce:
 		if wind_time <= 0.0 and boss_state != "blossom_cast":
 			wind_clock += delta
@@ -1701,13 +1642,12 @@ func spawn_tree_petal(x_offset: float) -> void:
 	var flight_time := (FLOOR - start_y - 28.0) / fall_speed
 	shots.append({"x": start_x, "y": start_y, "vx": clampf((landing_x - start_x) / flight_time, -150.0, 260.0), "vy": fall_speed, "angle": randf_range(0.0, TAU), "life": 5.0, "kind": "rain", "variant": randi_range(0, 2)})
 
-func damage_player(from_flower: bool, source: Vector2 = Vector2(INF, INF), ground_sweep: bool = false) -> void:
+func damage_player(from_flower: bool, source: Vector2 = Vector2(INF, INF)) -> void:
 	if phase == "battle" and battle_elapsed < OPENING_GRACE:
 		return
-	# A vine can cross Xiaoyu's body before its tip callback runs. Guard against its
-	# caster's side, not the tip's final position behind the umbrella.
-	var guard_threat := Vector2(boss_x, FLOOR + boss_air_y - 50) if not from_flower or is_inf(source.x) else source
-	if phase == "battle" and not ground_sweep and silk_guard.blocks_body(Vector2(x, y), guard_threat):
+	# Projectiles arrive from their actual travel direction, including curved arcs.
+	var guard_threat: Vector2 = Vector2(boss_x, FLOOR+boss_air_y-50) if is_inf(source.x) else source
+	if phase == "battle" and silk_guard.blocks_body(Vector2(x, y), guard_threat):
 		silk_guard.deflect()
 		combat_sounds.play("umbrella_hit")
 		var perfect: bool = silk_guard.elapsed <= PERFECT_GUARD
@@ -1719,7 +1659,7 @@ func damage_player(from_flower: bool, source: Vector2 = Vector2(INF, INF), groun
 			silk_guard.remaining = 0.0
 			silk_guard.closing = 0.12
 		return
-	if invincible > 0.0 or (dash_invincible > 0.0 and not ground_sweep):
+	if invincible > 0.0 or dash_invincible > 0.0:
 		return
 	silk_guard.cancel()
 	spin_time = 0.0
@@ -1736,7 +1676,6 @@ func damage_player(from_flower: bool, source: Vector2 = Vector2(INF, INF), groun
 	impact_pause = HIT_PAUSE
 	shake_time = HIT_SHAKE_DURATION
 	combat_sounds.play("silk_burst")
-	popups.append({"at": Vector2(x - 16.0, y - 78.0), "text": "-1 ●", "age": 0.0, "color": Color(1.0, 0.82, 0.45)})
 	motion.kick(Vector2(0.82, 1.18))
 	juice.punch(Vector2(x, y - 32.0), 0.6, false)
 	var away := 1.0 if from_flower else (-1.0 if x <= boss_x else 1.0)
@@ -1763,6 +1702,7 @@ func label(text: String, at: Vector2, size := 16, color := Color("e8e5ea")) -> v
 # so the handful of drawn frames flow into each other. Gameplay never reads this.
 func animate_boss(delta: float) -> void:
 	var fighting := phase == "battle"
+	smooth_frames.advance(delta, boss_facing, fighting and boss_state != "ouch")
 	var foot := Vector2(roundf(boss_x), roundf(FLOOR + boss_air_y))
 	if boss_state != shown_boss_state:
 		var was := shown_boss_state
@@ -1771,25 +1711,18 @@ func animate_boss(delta: float) -> void:
 			match boss_state:
 				"leap_rise", "backhop", "vault", "opening_retreat":
 					# Push off the ground: stretch tall and kick up dust.
-					boss_motion.kick(Vector2(0.8, 1.22))
+					boss_motion.kick(Vector2(0.96, 1.05))
 					cotton.dust(Vector2(boss_x, FLOOR), 0.0)
-				"leap_whip":
-					boss_motion.kick(Vector2(1.1, 0.92))
+				"meteor_cast", "air_cast":
+					boss_motion.kick(Vector2(0.98, 1.025))
 				"leap_dive":
-					boss_motion.kick(Vector2(0.9, 1.12))
-				"whip_prepare":
-					boss_motion.kick(Vector2(0.95, 1.06))
-				"whip_release":
-					# The arm snaps out and the body follows it.
-					boss_motion.kick(Vector2(1.1, 0.93))
-					boss_motion.shove(0.07)
-					boss_motion.flick(Vector2(boss_facing * 45.0, 0.0))
+					boss_motion.kick(Vector2(0.98, 1.03))
 				"blossom_cast":
 					boss_motion.kick(Vector2(0.92, 1.1))
 			if was in ["leap_dive", "backhop", "vault", "opening_retreat", "hover_fall", "sky_fall"] and boss_state in ["recover", "rest"]:
 				# Landing: crouch and flatten, then spring back up through dust and petals.
 				landing_time = LANDING_CROUCH_TIME
-				boss_motion.kick(Vector2(1.24, 0.78))
+				boss_motion.kick(Vector2(1.05, 0.95))
 				cotton.dust(Vector2(boss_x - 10.0, FLOOR), -1.0)
 				cotton.dust(Vector2(boss_x + 10.0, FLOOR), 1.0)
 				bloom.burst(Vector2(boss_x, FLOOR - 6.0), WISTERIA, 10, 210.0, Vector2.UP)
@@ -1802,10 +1735,8 @@ func animate_boss(delta: float) -> void:
 	var goal := 0.0
 	if fighting:
 		match boss_state:
-			"whip_prepare":
-				goal = -0.06
-			"whip_release":
-				goal = 0.05
+			"meteor_cast", "air_cast":
+				goal = -0.025*sin(PI*clampf(boss_time/(meteor_windup()+0.8), 0.0, 1.0))
 			"leap_rise":
 				goal = 0.09
 			"leap_dive":
@@ -1822,7 +1753,10 @@ func animate_boss(delta: float) -> void:
 			"rest":
 				goal = 0.035 if boss_is_walking else 0.0
 	boss_motion.lean_goal = goal
-	boss_motion.advance(delta, -boss_facing, foot, fighting and boss_state in BOSS_TRAIL_STATES)
+	var render_side: float = 1.0 if smooth_frames.turning and fighting else -boss_facing
+	boss_motion.advance(delta, render_side, foot, fighting and boss_state in BOSS_TRAIL_STATES)
+	# Real perspective drawings own the turn; never squeeze her into a mirrored sliver.
+	boss_motion.side = render_side
 
 # The surface under her feet. The garden is level ground.
 func ground_below() -> float:
@@ -1849,7 +1783,6 @@ func hard_landing() -> void:
 	impact_pause = HIT_PAUSE
 	invincible = HURT_INVINCIBILITY
 	combat_sounds.play("silk_burst")
-	popups.append({"at": Vector2(x - 16.0, y - 78.0), "text": "-1 ●", "age": 0.0, "color": Color(1.0, 0.82, 0.45)})
 	if hp <= 0:
 		phase = "failed"
 		shots.clear()
@@ -1911,7 +1844,7 @@ func xiaoyu_move_frame() -> Texture2D:
 			return moves["jump"][2]
 		if vy < -60.0:
 			return moves["jump"][3]
-		return moves["jump"][4 if vy < 90.0 else 5]
+		return moves["jump"][3]
 	if land_time > 0.0:
 		return moves["jump"][6 if land_time > LAND_TIME * 0.4 else 7]
 	if phase not in ["battle", "explore", "peace"]:
@@ -1969,6 +1902,11 @@ func draw_gust() -> void:
 func draw_boss(canvas: CanvasItem) -> void:
 	if boss_drawing.is_empty():
 		return
+	# These sequences contain real in-between drawings; keep the pixel outlines crisp.
+	if boss_drawing[0] in smooth_frames.jump or boss_drawing[0] in smooth_frames.turn:
+		boss_motion.shown = boss_drawing[0]
+		boss_motion.previous = null
+		boss_motion.blend = 0.0
 	boss_motion.draw(canvas, boss_drawing[0], boss_drawing[0], boss_drawing[1], boss_drawing[2], boss_drawing[3], boss_drawing[4], boss_drawing[5])
 
 func draw_fx(canvas: CanvasItem) -> void:
@@ -2017,37 +1955,15 @@ func draw_hit_spark(center: Vector2, time_left: float, color: Color) -> void:
 		draw_line(point, point + ray * 4.0, faded, 1.6, true)
 		draw_circle(point + ray * 4.0, 1.3, faded, true, -1.0, true)
 
-func held_vine_visible() -> bool:
-	if phase != "battle" or grief <= 0:
-		return false
-	for vine in vines:
-		if is_instance_valid(vine) and vine.stage != VINE_STAGE_DONE:
-			return false
-	return true
+func held_branch_visible() -> bool:
+	return phase == "battle" and grief > 0
 
-func draw_held_vine() -> void:
-	if not held_vine_visible():
+func draw_held_branch() -> void:
+	if not held_branch_visible():
 		return
-	var root := boss_hand_position().round()
-	var points := PackedVector2Array()
-	for i in HELD_VINE_POINTS.size():
-		var bend: Vector2 = HELD_VINE_POINTS[i]
-		var sway := sin(flower_bob * 2.8 - i * 0.4) * 1.7 * float(i) / float(HELD_VINE_POINTS.size() - 1)
-		points.append((root + Vector2(boss_facing * (bend.x + sway), bend.y)).round())
-	for i in range(points.size() - 1):
-		var weight := 1.0 - float(i) / float(points.size() - 1)
-		draw_line(points[i], points[i + 1], Color("494451"), 2.0 + 4.0 * weight, false)
-		draw_line(points[i], points[i + 1], Color("858878"), 1.0 + 2.5 * weight, false)
-	for station in [2, 4]:
-		var tangent := points[station + 1] - points[station]
-		draw_set_transform(points[station], snappedf(tangent.angle(), PI / 12.0))
-		draw_texture(HELD_VINE_LEAF, Vector2(-1, -8))
-	var tail := points[-1] - points[-2]
-	draw_set_transform(points[-1], snappedf(tail.angle(), PI / 12.0))
-	draw_texture(HELD_VINE_TIP, Vector2(0, -3))
-	draw_set_transform(root, 0.0)
-	draw_texture(HELD_VINE_ROOT, Vector2(-3, -5))
-	draw_set_transform(Vector2.ZERO)
+	var charge: float = sin(PI*clampf(boss_time/(meteor_windup()+0.4), 0.0, 1.0)) if boss_state in ["meteor_cast", "air_cast"] else 0.0
+	var branch_facing: float = lerpf(-1.0, 1.0, smooth_frames.progress) if smooth_frames.turning else float(boss_facing)
+	flower_meteors.draw_branch(self, boss_hand_position(), branch_facing, flower_bob, charge)
 
 func well_encounter_active() -> bool:
 	return phase == "explore" or (phase == "dialogue" and after_lines == "battle")
@@ -2079,12 +1995,16 @@ func draw_encounter_water() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void:
+	poem_book.draw_world(self)
+	if phase == "battle" and not inventory.opened:
+		flower_meteors.draw(self)
 	if grief > 0:
 		weather.draw(self)
 	if inventory.opened:
 		return
 	if portraits.on:
 		portraits.draw(self)
+		story_memories.draw(self)
 		return
 	draw_gust()
 	var calm_pose := phase in ["explore", "dialogue", "settling", "peace", "leaving"]
@@ -2103,7 +2023,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2(roundf(boss_x), FLOOR + 1.0), 0.0, Vector2(1.0, 0.24))
 	draw_circle(Vector2.ZERO, lerpf(22.0, 12.0, lift), Color(0.13, 0.1, 0.21, lerpf(0.33, 0.2, lift)))
 	draw_set_transform(Vector2.ZERO)
-	draw_held_vine()
+	draw_held_branch()
 	# She never stands frozen: calm breathing in peace, a fighter's breathing in
 	# battle, deeper while winded, and a small bob with each step.
 	var breath := sin(flower_bob * 2.1)
@@ -2126,7 +2046,7 @@ func _draw() -> void:
 		breeze = 0.0
 	var boss_rect := Rect2(roundf(-boss_w / 2), -BOSS_FRAME_FOOT_Y, boss_w, boss_h)
 	# The cloth layer paints her, with the hit flash: solid white on the blow, then fading.
-	boss_drawing = [pose_tex, 1 if at_well else -boss_facing, Vector2(roundf(boss_x), roundf(FLOOR + boss_air_y + step_bob)), boss_rect, swell, breeze * 0.006]
+	boss_drawing = [pose_tex, 1 if at_well or smooth_frames.turning else -boss_facing, Vector2(roundf(boss_x), roundf(FLOOR + boss_air_y + step_bob)), boss_rect, swell, breeze * 0.006]
 	var whiten := maxf(BOSS_FLASH_BLEND if boss_flash > 0.0 else 0.0, minf(1.0, boss_white / BOSS_WHITE_TIME * 1.6))
 	boss_layer.pose(boss_motion.local_drag(), 1.0, whiten)
 	if phase == "peace" and absf(x - boss_x) < 115.0:
@@ -2207,8 +2127,6 @@ func _draw() -> void:
 		label("Wisteria Spirit's Grief · %d%%" % roundi(100.0 * grief / MAX_GRIEF), Vector2(395, 34), 16)
 		feather_hud.boss(self, float(grief) / MAX_GRIEF)
 		skill_sets.draw(self, FONT, Vector2(480, 70))
-		if branch_mode == "low" and boss_state == "whip_prepare":
-			label("贴地扫 · 跳起躲开", Vector2(clampf(boss_x - 75, 30, 760), FLOOR - 166), 15, Color("f3d1ff"))
 		if boss_state == "blossom_cast":
 			label("藤花雨", Vector2(boss_x - 28, FLOOR - 166), 16, Color("f3d1ff"))
 		if reflect_stagger > 0.0:
@@ -2219,6 +2137,8 @@ func _draw() -> void:
 				draw_arc(Vector2(x, y - 5 - ring * 9), 12 + ring * 2, 0.2, TAU - 0.2, 20, Color(0.77, 0.52, 0.93, 0.85), 2)
 	if phase == "failed":
 		label("Petals cover the path... Press R to retry", Vector2(270, 270), 22)
+	if phase == "explore" and poem_book.open_count == 0 and absf(x-boss_x) < INTRO_TRIGGER_DISTANCE:
+		label("风翻动着树下的书页。", Vector2(350, 112), 18, Color("e8d7ed"))
 	if phase == "peace":
 		label("Memory recorded · N: Chapter Three · Esc: Pause", Vector2(290, 95), 16, Color("ffe0b0"))
 	if paused:

@@ -47,6 +47,15 @@ const ENTRIES := [
 		"intro": "A small spirit greets each stranger with a different face.",
 		"summary": "A lollipop brought back the taste of a summer shared with friends.",
 		"story": "The spirit practiced every smile until it forgot what it liked. After the fight Xiaoyu bumped into it. It was still choosing an angry face when she offered it a lollipop. The sweetness recalled a summer with friends who already loved it. This time the smile came by itself."
+	},
+	{
+		"scene": "res://chapter5.tscn", "name": "Hiroki", "chapter": "THE LAST PLAYER",
+		"background": preload("res://assets/chapter5/cherry-tree-meadow-ground.png"),
+		"portrait": preload("res://assets/chapter5/hiroki-pixel-laptop.png"), "portrait_region": Rect2(358, 65, 733, 925),
+		"unlock_hint": "Clear Chapter 4", "role": "A boy looking for a second player",
+		"intro": "A boy beneath the cherry tree has been waiting for someone to try his game with him.",
+		"summary": "They played one round together. Hiroki saved it twice.",
+		"story": "Hiroki always meant to go out and play after he finished his work. Xiaoyu met what remained of him under the cherry tree. He invited her to play the game he had made. He caught her, laughed, and for a moment forgot he could not promise her another round. He saved the one they shared."
 	}
 ]
 
@@ -81,6 +90,12 @@ const ZH := {
 		"intro": "一只小妖怪，对每个陌生人都换一张不同的脸。",
 		"summary": "一根棒棒糖，带回了和朋友们一起过的那个夏天的味道。",
 		"story": "这只妖怪把每一种笑都练熟了，却忘了自己喜欢什么。打完之后，小语不小心撞了它一下。它还在挑一张生气的脸，她已经递来一根棒棒糖。那股甜味让它想起一个夏天：那时的朋友们本来就喜欢它。这一回，笑是自己出来的。"
+	},
+	"res://chapter5.tscn": {
+		"name": "弘树", "chapter": "最后一个玩家", "unlock_hint": "通关第四章解锁", "role": "等待第二位玩家的少年",
+		"intro": "樱花树下的少年一直在等人来试试他的双人游戏。",
+		"summary": "他们一起玩了一局。弘树把那一局存了两遍。",
+		"story": "弘树总想着，等手上的事做完了，就能去找人玩。小语在樱花树下遇见了他留在代码里的身影。弘树请她玩自己做的游戏。他追上她，笑出了声，一时忘了他已经不能答应陪她再玩一局。于是他把这一局存了下来。"
 	}
 }
 
@@ -89,6 +104,15 @@ static func text(entry: Dictionary, field: String) -> String:
 	if LANG.is_zh() and ZH.has(entry.scene) and ZH[entry.scene].has(field):
 		return ZH[entry.scene][field]
 	return entry.get(field, "")
+
+static func portrait_texture(entry: Dictionary) -> Texture2D:
+	var texture: Texture2D = entry.portrait
+	if not entry.has("portrait_region"):
+		return texture
+	var cropped := AtlasTexture.new()
+	cropped.atlas = texture
+	cropped.region = entry.portrait_region
+	return cropped
 
 static func find(scene: String) -> Dictionary:
 	for entry in ENTRIES:

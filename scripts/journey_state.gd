@@ -4,9 +4,9 @@ const PATH := "user://journey.cfg"
 const SETTINGS := "user://settings.cfg"
 const SAVE_VERSION := 2
 const LANG := preload("res://scripts/lang.gd")
-const CHAPTERS: Array[String] = ["res://chapter1.tscn", "res://chapter2.tscn", "res://chapter3.tscn", "res://chapter4.tscn"]
+const CHAPTERS: Array[String] = ["res://chapter1.tscn", "res://chapter2.tscn", "res://chapter3.tscn", "res://chapter4.tscn", "res://chapter5.tscn"]
 
-const ORDER: Array[String] = ["res://chapter0.tscn", "res://chapter1.tscn", "res://chapter2.tscn", "res://chapter3.tscn", "res://chapter4.tscn"]
+const ORDER: Array[String] = ["res://chapter0.tscn", "res://chapter1.tscn", "res://chapter2.tscn", "res://chapter3.tscn", "res://chapter4.tscn", "res://chapter5.tscn"]
 
 static func remember_chapter(scene: String) -> void:
 	if scene not in ORDER:

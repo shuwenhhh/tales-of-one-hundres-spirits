@@ -1,11 +1,15 @@
-# Updated combat rules
+# 第二章：花瓣流星战斗
 
-- Normal ground vine attacks chain a regular whip into a grounded sweep; there is one recovery after the second strike. Reflection or a normal interrupt cancels the pending follow-up. Air attacks and close-range counter retain their separate roles.
-- The second strike uses the lower casting pose, follows a steep path from the hand onto the ground, and damages at the heroine's feet. A lavender ground line warns before it strikes. Jump clearance is 28 pixels; guard and dash invulnerability do not defeat the ground sweep. Existing post-damage invulnerability still protects against repeated hits.
-- The grief pool remains 30 hits for existing difficulty, displayed as 100–0 percent. Crossing to 15 hits (50 percent) queues the first flower rain; the half-health cast takes priority after hit reaction and cannot be erased by ordinary hits. It respects an active reflected stagger. Subsequent rain follows the existing second-phase timing.
-- Each effective flower hit costs one health and roots movement/action input for 0.65 seconds; gravity still lands an airborne heroine. One-second post-damage protection prevents a flower cluster from continuously resetting the root or removing multiple hearts at once.
-- Umbrella reflection of a regular vine damages the boss once, cancels its follow-up and forces a one-second stagger after hit stop. It overrides close-counter armor. The umbrella releases immediately so the heroine can approach and attack. Pursuit hits do damage but cannot provoke a counter, push the boss away, or restart the guaranteed one-second timer.
-- Hit stop remains 65 ms. New ground warning, root rings, reflection-opening caption, grief percentage and 50-percent marker explain the rules in play.
+- 已移除章节中的藤鞭生成、普通抽打、贴地扫、空中抽鞭及近身鞭反击。普通出招、花雨与风的蓄力均使用现有六帧施法动作，不再加载挥鞭姿势。
+- 拈花引星：0.68 秒聚花后，三片发光花瓣以 0.19 秒间隔沿弧线飞出，带逐渐消散的细光尾。
+- 回袖散芳：0.82 秒聚花后，三片花瓣以 0.09 秒间隔向高、中、低三个方向散开。没有强制跳跃或不可防御的贴地判定。
+- 凌空落英：轻跃至空中，在顶点蓄力 0.62 秒后释放三片花瓣，再落地收招。目标在起跳时锁定，不追踪走位。
+- 近身连续受到三次攻击后，先退身或越过墙角，再重新完整聚花，释放扇形花瓣反击；没有瞬间贴身抽打。反击期间额外命中依然扣除悲伤值。
+- 普通花瓣可走位、翻滚或伞面反弹。只有花瓣本体造成伤害，光尾与散瓣没有碰撞；目标锁定后不持续追踪。
+- 反弹花瓣命中紫藤妖，造成一次伤害与 1 秒硬直。女主可立即追击；追加攻击不延长该计时，也不会在此期间触发反击。
+- 悲伤值 36、女主 5 根羽毛保持现值。达到 50%（18）触发花雨；花雨仍造成 1 点伤害并短暂定身 0.65 秒，伤后保护为 1.8 秒。普通流星花瓣不定身。
+- 普通命中停顿、双方受击动作、花枝随手移动、战斗配乐、读诗触发及战后插图对话均保留。
 
-Verification: scripts/verify_wisteria_rules.gd, scripts/verify_chapter2.gd,
-scripts/verify_wisteria_combat.gd. Rendered demo: scripts/capture_wisteria_combo.gd.
+验证：scripts/verify_flower_meteors.gd、scripts/verify_wisteria_combat.gd、scripts/verify_wisteria_rules.gd、scripts/verify_chapter2.gd、scripts/verify_wisteria_story.gd。
+
+预览：art_review/chapter2/petal_only/petal-combat.gif。录制脚本：scripts/capture_wisteria_combo.gd。旧调试场景 scenes/vine_attack_lab.tscn 的地址保留，但内容已改为花瓣法术，按 1/2/3 切换三种出招。

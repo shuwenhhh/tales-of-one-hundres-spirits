@@ -388,7 +388,7 @@ func frame() -> Texture2D:
 			return moves["jump"][2]
 		if vy < -60.0:
 			return moves["jump"][3]
-		return moves["jump"][4 if vy < 90.0 else 5]
+		return moves["jump"][3]
 	if land_time > 0.0:
 		return moves["jump"][6 if land_time > LAND_TIME * 0.4 else 7]
 	if turn_time > 0.0 and playable():

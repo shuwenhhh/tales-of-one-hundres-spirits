@@ -106,9 +106,8 @@ const BOSS_X := 700.0
 const BOSS_MIN_X := 110.0
 const BOSS_MAX_X := 850.0
 const BODY_GAP := 43.0
-# Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
-const MAX_BOSS_HP := 18
-const MAX_PLAYER_HP := 10
+const MAX_BOSS_HP := 30
+const MAX_PLAYER_HP := 5
 const WINDUP := 0.36
 const FAN_SPEED := 260.0
 const FAN_SHOT_GAP := 0.28
@@ -121,6 +120,9 @@ const FIRE_LILAC := Color("dfc7ff")
 var girl: Array[Texture2D] = []
 var turn_frames: Array[Texture2D] = []
 var turn_time := -1.0
+var call_time := 0.0
+const CALLS := ["喂，小姑娘……", "回头……回头看看我嘛。", "我才不想回头呢。"]
+const CALL_START := [0.0, 1.35, 3.45, 5.05]
 var umbrella: Texture2D
 var walk = preload("res://scripts/hero_walk.gd").new()
 var silk_guard = preload("res://scripts/silk_guard.gd").new()
@@ -328,7 +330,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == KEY_SHIFT and dash_cooldown <= 0.0:
 		dash_time = 0.18
 		dash_cooldown = 0.9
-		invincible = 0.35
+		invincible = maxf(invincible, 0.35)
+		var direction := _horizontal_input()
+		if direction != 0:
+			facing = direction
+		elif player.x <= 35.0 or player.x >= 925.0:
+			facing = 1 if player.x <= 35.0 else -1
 	if key == KEY_J and attack_cooldown <= 0.0:
 		silk_guard.interrupt_close()
 		attack_time = 0.31
@@ -337,20 +344,43 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		hit_this_swing = false
 		swing_played = false
 
-func _start_opening() -> void:
+func _start_call() -> void:
 	boss_visible = false
 	facing = 1
 	vy = 0.0
 	dash_time = 0.0
 	attack_time = 0.0
+	phase = "calling"
+	walk.stop_audio()
+	silk_guard.cancel()
+	boss_x = clampf(player.x - 185.0, BOSS_MIN_X, BOSS_MAX_X)
+	boss_facing = 1
+	call_time = 0.0
+func _advance_call(delta: float) -> void:
+	call_time += delta
+	if call_time >= CALL_START.back():
+		boss_visible = true
+		turn_time = call_time - float(CALL_START.back())
+		if turn_time >= 0.55:
+			facing = -1
+		if turn_time >= 1.0:
+			turn_time = -1.0
+			_start_opening()
+
+func _draw_call() -> void:
+	for i in CALLS.size():
+		if call_time < CALL_START[i] or call_time >= CALL_START[i + 1]:
+			continue
+		var alpha := smoothstep(0.0, 0.14, call_time - CALL_START[i]) * smoothstep(0.0, 0.2, CALL_START[i + 1] - call_time)
+		var words := LANG.t(CALLS[i])
+		var at := player - Vector2(0, 92) if i == 2 else Vector2(boss_x + 18, FLOOR - 204)
+		at.x -= FONT.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x * 0.5
+		var ink := Color("d7f5ff") if i == 2 else Color("f4deff")
+		draw_string_outline(FONT, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0.06, 0.04, 0.16, alpha))
+		draw_string(FONT, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(ink, alpha))
+
+func _start_opening() -> void:
 	_start_lines([
-		"（雨夜，树林深处有红灯一闪。小语循着灯光走，却又回到同一棵树前。）",
-		"青砚：喂，小姑娘……看得见我吗？",
-		"（小语停下脚步，仍望着前方。声音却从身后传来。）",
-		"小语：……谁？",
-		"青砚：回头看看嘛。",
-		"小语：我才不上当呢。",
-		"（身后静了下来。小语犹豫片刻，还是回过头。戴白狐面具的青砚站在她身后。）",
 		"青砚：怎么样？像不像人？",
 		"小语：不像，不像！你是妖怪。",
 		"青砚：这么快？我明明还没有摘除面具。所以，你看到那边的迎亲队伍了么？",
@@ -358,7 +388,6 @@ func _start_opening() -> void:
 		"青砚：狐狸娶亲会借雨藏住行踪。人若撞见，就犯了禁忌。",
 		"小语：我只是迷路了，又不是故意偷看。",
 		"青砚：我知道。可你不能再往前走。",
-		"（青砚抬手，狐火拦在小语面前。小语以为他要袭击自己，挥伞挡开。）",
 	], "battle")
 
 func _finish_fall() -> void:
@@ -370,22 +399,21 @@ func _start_ending() -> void:
 		"小语：你放火拦路，谁知道你想干什么？",
 		"青砚：你已经看见婚礼了。队伍要是发现，会来找你。",
 		"小语：那现在怎么办？",
-		"（青砚从袖中拿出酒壶和两个杯子。）",
-		"青砚：收下一杯喜酒，就算婚礼的客人，不算偷看。",
-		"小语：所以你一开始是想请我喝酒？",
-		"青砚：其实想请你去喝喜酒。轿子里的新娘，是我喜欢的人类姑娘。",
+		"青砚：收下喜酒，就算是婚礼的客人了。",
+		"小语：你怎么知道得这么清楚？",
+		"青砚：我也要去喝喜酒。轿子里的新娘，是我喜欢的人类姑娘。",
 		"小语：新郎是你？",
 		"青砚：可惜不是。她今天嫁给别人。",
 		"小语：那你还要去？",
 		"青砚：想看她一眼，也想知道她还记不记得我。",
 		"小语：你很怕被忘记？",
-		"青砚：只要有人记得，你就一直存在。狐狸活得久，也怕没人记得。",
+		"青砚：只要有人记得，你就一直存在。",
 		"小语：我会记得你。戴白狐面具、放火拦路的那位。",
 		"青砚：……记点好事吧。我叫青砚。",
 		"小语：青砚。我记住了。",
-		"青砚：那就陪我走一程？",
-		"小语：我不喝酒。",
-		"青砚：杯子拿着就行。酒我喝。",
+		"（青砚从袖中取出一壶酒，递给小语。）",
+		"青砚：小语，送你一壶喜酒。",
+		"小语：那我就收下啦。谢谢你，青砚。",
 	], "peace")
 
 func _start_lines(text: Array[String], next_phase: String) -> void:
@@ -405,10 +433,6 @@ func _next_line() -> void:
 	line_index += 1
 	if line_index < lines.size():
 		dialogue_box.show_line(lines[line_index])
-		if lines[line_index].begins_with("（身后静了下来"):
-			boss_x = clampf(player.x - 185.0, BOSS_MIN_X, BOSS_MAX_X)
-			boss_facing = 1
-			turn_time = 0.0
 	else:
 		dialogue_box.hide()
 		phase = after_lines
@@ -439,18 +463,19 @@ func _process(delta: float) -> void:
 		shake_time = maxf(0.0, shake_time - delta)
 	var shake_strength := pow(shake_time / 0.18, 2) if not reduce_shake else 0.0
 	position = (Vector2(sin(feedback_clock * 95) * 3.0, cos(feedback_clock * 113) * 1.7) * shake_strength).round()
-	if turn_time >= 0.0 and not paused and not inventory.opened:
-		turn_time += delta
-		if turn_time >= 0.55:
-			facing = -1
-			boss_visible = true
-		if turn_time >= 1.0:
-			turn_time = -1.0
+	if phase == "calling" and not paused and not inventory.opened:
+		_advance_call(delta)
 	dialogue_box.visible = phase == "dialogue" and not paused and not inventory.opened
 	portraits.tick(delta, dialogue_box.visible, boss_visible, story_face(), story_face())
 	if dialogue_box.visible and dialogue_box.advance_time(delta, Input.is_physical_key_pressed(KEY_CTRL)):
 		_next_line()
 	queue_redraw()
+
+func _horizontal_input() -> int:
+	return int(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - int(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
+
+func _evading() -> bool:
+	return dash_time > 0.0 or hero_moves.rolling
 
 func _physics_process(delta: float) -> void:
 	if phase in ["falling", "calming"]:
@@ -468,9 +493,10 @@ func _physics_process(delta: float) -> void:
 		hit_stop = maxf(0.0, hit_stop - delta)
 		queue_redraw()
 		return
+	var was_evading := _evading()
 	var old_x := player.x
 	if phase in ["explore", "battle", "peace"]:
-		var axis := int(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - int(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
+		var axis := _horizontal_input()
 		if silk_guard.active():
 			axis = 0
 			facing = silk_guard.facing
@@ -488,7 +514,7 @@ func _physics_process(delta: float) -> void:
 		if phase == "battle":
 			_keep_player_out_of_boss(old_x)
 		if phase == "explore" and player.x >= 350.0 and player.y >= FLOOR:
-			_start_opening()
+			_start_call()
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
 	attack_time = maxf(0.0, attack_time - delta)
 	if attack_time > 0.0 and attack_time <= 0.25 and not swing_played:
@@ -498,6 +524,9 @@ func _physics_process(delta: float) -> void:
 	dash_cooldown = maxf(0.0, dash_cooldown - delta)
 	invincible = maxf(0.0, invincible - delta)
 	hero_moves.physics(delta)
+	# Resolve on the exit side before the boss can push back against the wall.
+	if phase == "battle" and was_evading and not _evading():
+		_keep_player_out_of_boss(player.x)
 	boss_flash = maxf(0.0, boss_flash - delta)
 	player_flash = maxf(0.0, player_flash - delta)
 	if phase == "battle":
@@ -756,13 +785,13 @@ func _update_attacks(delta: float) -> void:
 		boss_last_motion += delta
 
 func _keep_player_out_of_boss(old_player_x: float) -> void:
-	if not boss_visible or player.y < FLOOR - 65.0 or absf(player.x - boss_x) >= BODY_GAP:
+	if _evading() or not boss_visible or player.y < FLOOR - 65.0 or absf(player.x - boss_x) >= BODY_GAP:
 		return
 	var side := -1.0 if old_player_x < boss_x else 1.0
 	player.x = clampf(boss_x + side * BODY_GAP, 35.0, 925.0)
 
 func _keep_boss_out_of_player(old_boss_x: float) -> void:
-	if not boss_visible or player.y < FLOOR - 65.0 or absf(player.x - boss_x) >= BODY_GAP:
+	if _evading() or not boss_visible or player.y < FLOOR - 65.0 or absf(player.x - boss_x) >= BODY_GAP:
 		return
 	var side := -1.0 if old_boss_x <= player.x else 1.0
 	var target := player.x + side * BODY_GAP
@@ -771,7 +800,7 @@ func _keep_boss_out_of_player(old_boss_x: float) -> void:
 	boss_x = clampf(target, BOSS_MIN_X, BOSS_MAX_X)
 
 func _stop_boss_at_player(old_boss_x: float) -> bool:
-	if not boss_visible or player.y < FLOOR - 65.0:
+	if _evading() or not boss_visible or player.y < FLOOR - 65.0:
 		return false
 	if old_boss_x < player.x and boss_x >= player.x - BODY_GAP:
 		boss_x = maxf(BOSS_MIN_X, player.x - BODY_GAP)
@@ -1138,8 +1167,8 @@ func _draw() -> void:
 		_label("Foxfire", Vector2(405, 33), 16)
 		feather_hud.boss(self, float(boss_hp) / MAX_BOSS_HP)
 		(fierce_sets if boss_hp <= MAX_BOSS_HP / 2 else calm_sets).draw(self, FONT, Vector2(480, 69))
-	if phase == "explore":
-		_label("Follow the red lantern into the rain", Vector2(280, 91), 16)
+	if phase == "calling":
+		_draw_call()
 	if phase == "failed":
 		_label("Lost in the foxfire... Press R to retry", Vector2(285, 253), 21)
 	if phase == "peace":

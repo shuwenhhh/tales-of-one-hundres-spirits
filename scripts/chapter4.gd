@@ -4,15 +4,17 @@ var feather_hud = preload("res://scripts/feather_hud.gd").new()
 var dash_feedback = preload("res://scripts/dash_feedback.gd").new()
 
 const JOURNEY := preload("res://scripts/journey_state.gd")
+const TRANSITION := preload("res://scripts/scene_transition.gd")
 const FONT := preload("res://assets/chapter1/chinese.ttc")
 const LANG := preload("res://scripts/lang.gd")
 
 const FLOOR := 438.0
 const WALK_SPEED := 120.0
-const BOSS_X := 828.0
-# Each chapter's spirit takes a few more blows than the last: 8, 12, 15, 18.
-const MAX_BOSS_HP := 18
-const MAX_PLAYER_HP := 10
+const BOSS_X := 765.0
+const MAX_BOSS_HP := 30
+const MAX_PLAYER_HP := 5
+const ATTACK_WARNING_TIME := 1.0
+const RETRY_META := "chapter4_retry_battle"
 const FIRE_RED := Color("d94132")
 var girl: Array[Texture2D] = []
 var umbrella: Texture2D
@@ -57,6 +59,8 @@ var feedback_clock := 0.0
 var reduce_shake := false
 var boss_x := BOSS_X
 var candy_offered := false
+var opening_time := 0.0
+const MARKET_BACKGROUND := preload("res://assets/chapter4/rain_market.png")
 var battle_quote := ""
 
 var boss_rise := 0.0
@@ -91,6 +95,7 @@ var white_textures: Dictionary = {}
 const FACES := [preload("res://assets/chapter4/paper_stand.png"), preload("res://assets/chapter4/paper_sad.png"), preload("res://assets/chapter4/paper_tuck.png")]
 const HAPPY_BALL := preload("res://assets/chapter4/paper_roll.png")
 const ANGRY_BALL := preload("res://assets/chapter4/paper_rush.png")
+const SNEAK_FRAMES := preload("res://assets/chapter4/paper_sneak.png")
 const ACTIVE_TIME := [2.25, 2.4, 0.9]
 
 func _ready() -> void:
@@ -113,6 +118,11 @@ func _ready() -> void:
 	hero_moves.setup(self, FLOOR)
 	inventory.mount(self)
 	WishTrail.attach(self, 4)
+	if get_tree().has_meta(RETRY_META):
+		get_tree().remove_meta(RETRY_META)
+		player = Vector2(BOSS_X - 84.0, FLOOR)
+		phase = "battle"
+		_warn()
 	queue_redraw()
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -144,9 +154,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if dialogue_box.reveal_or_continue():
 				_next_line()
 		return
+	if phase == "peace" and key == KEY_E and player.x >= 890.0:
+		var error := TRANSITION.start(get_tree(), "res://chapter5.tscn")
+		if error != OK and error != ERR_BUSY:
+			push_warning("Could not open Chapter Five: %s" % error)
+		return
 	if phase == "failed":
 		if key == KEY_R:
-			get_tree().reload_current_scene()
+			get_tree().set_meta(RETRY_META, true)
+			var error: Error = get_tree().reload_current_scene()
+			if error != OK:
+				get_tree().remove_meta(RETRY_META)
+				push_error("Could not retry Chapter Four: %s" % error)
 		return
 	if phase not in ["explore", "battle", "peace"]:
 		return
@@ -178,22 +197,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		swing_played = false
 
 func _start_opening() -> void:
+	phase = "opening"
+	opening_time = 0.0
+	walk.stop_audio()
+	silk_guard.cancel()
+
+func _opening_dialogue() -> void:
 	_start_lines([
-		"（糖葫芦车已经收了幌子。车旁有盏米白的纸灯，见小语走近，竟把两只袖子揣好了。）",
-		"小语：你一直看最上面那颗。想吃吗？",
-		"纸灯妖：先说说你喜欢甜的还是酸的。",
-		"小语：酸的。",
-		"（它赶紧皱起脸。小语笑了一声，它又赶紧笑了。）",
-		"小语：你为什么一直在换脸？",
-		"纸灯妖：因为我想被人喜欢。",
-		"纸灯妖：我学着别人说话，学着别人微笑，喜欢他们喜欢的东西。",
-		"纸灯妖：每到一个新的地方，我就换上一张新的脸。",
-		"纸灯妖：后来，所有人都喜欢我了。",
-		"纸灯妖：可是……我忘记了曾经的朋友，也忘记了自己喜欢什么。",
-		"小语：那你喜欢现在的自己吗？",
-		"纸灯妖：当然！我终于变成了所有人都喜欢的样子！",
-		"小语：可是……你自己呢？",
-		"纸灯妖：……闭嘴！"
+		"纸灯妖：你……你能看到我？",
+		"小语：能呀。你怎么一个人躲在这里？",
+		"纸灯妖：嘘……我在偷吃糖葫芦。",
+		"纸灯妖：你不会觉得我很贪吃、很讨厌吧？",
+		"小语：我只是想说，我们可以——",
+		"纸灯妖：不听不听！你一定讨厌我了！",
+		"（纸灯妖慌慌张张地滚到小语面前，拦住了她的去路。）"
 	], "battle")
 
 func _start_ending() -> void:
@@ -203,29 +220,21 @@ func _start_ending() -> void:
 	vy = 0
 	boss_rise = 0
 	spin = 0
-	mood = 0
+	mood = 1
 	_start_lines([
-		"（纸灯妖滚回糖车边。小语伸手去扶，不小心撞了它一下。）",
-		"纸灯妖：……被撞到的话，应该生气吧。",
-		"（它正准备换上愤怒的表情。）",
-		"小语：对不起！这个给你！",
-		"（小语笑着递来一根棒棒糖。）",
-		"纸灯妖：糖？可是……我不能摄入太多糖分。",
-		"（它犹豫着尝了一口。）",
-		"纸灯妖：……好甜。",
-		"纸灯妖：以前我们分糖葫芦，我总挑糖衣裂开的那颗。",
-		"小语：为什么？",
-		"纸灯妖：裂开的先酸一下，再甜。那颗他们都给我留着。",
-		"纸灯妖：我想起来了……",
-		"纸灯妖：那时候，我不用变成任何人，也有人喜欢我。",
-		"（咔嚓。咔嚓。心中的面具一面面破碎。）",
-		"小语：你怎么哭了？",
-		"纸灯妖：原来……我已经这么久没有做过自己了。",
-		"小语：那你现在喜欢自己吗？",
-		"纸灯妖：……",
-		"纸灯妖：嗯。",
-		"纸灯妖：我很喜欢现在的自己。",
-		"（它露出了一个不属于任何面具的微笑。）"
+		"（纸灯妖滚到车轮边，晕乎乎地停下来。糖葫芦掉在地上，山楂散了一地。）",
+		"纸灯妖：……对不起。",
+		"小语：你刚才为什么那么害怕？",
+		"纸灯妖：我躲在这里偷吃，被你发现了……我以为你会觉得我很贪吃，很讨厌。",
+		"纸灯妖：我只是个任性的小孩子。有时候开心就想笑，难过就想哭，生气了还会乱发脾气……",
+		"纸灯妖：我也想让别人喜欢我。可是我不知道，怎么做才会让人喜欢。",
+		"小语：开心的时候笑，难过的时候哭，都没有关系。",
+		"小语：刚才你把我撞得好疼。不过，你现在愿意告诉我为什么害怕了，我很高兴。",
+		"纸灯妖：那……你还愿意跟我玩吗？",
+		"小语：愿意呀。下次想玩的时候，先问问我，好不好？",
+		"（纸灯妖点点头，从车后拿出另一串糖葫芦，递给小语。）",
+		"纸灯妖：那我们一起吃？这一串……我还没有舔过。",
+		"（小语忍不住笑了。纸灯妖也跟着笑起来，两人坐在车旁，听着雨声吃糖葫芦。）"
 	], "peace")
 
 func _start_lines(text: Array[String], next_phase: String) -> void:
@@ -244,7 +253,7 @@ func _next_line() -> void:
 	line_index += 1
 	if line_index < lines.size():
 		dialogue_box.show_line(lines[line_index])
-		if "递来一根棒棒糖" in lines[line_index]:
+		if "递给小语" in lines[line_index]:
 			candy_offered = true
 		if after_lines == "battle":
 			if "酸的。" in lines[line_index]:
@@ -276,6 +285,10 @@ func _process(delta: float) -> void:
 	skill_sets.tick(delta)
 	dash_feedback.advance(delta, dash_time > 0.0, player, facing, girl[3])
 	weather.advance(delta)
+	if phase == "opening" and not paused:
+		opening_time += delta
+		if opening_time >= 7.8:
+			_opening_dialogue()
 	hero_moves.tick(delta)
 	if not paused and not inventory.opened:
 		feedback_clock += delta
@@ -369,7 +382,7 @@ func _update_attacks(delta: float) -> void:
 			_warn()
 		return
 	if stage == "warning":
-		if elapsed >= 0.58:
+		if elapsed >= ATTACK_WARNING_TIME:
 			stage = "active"
 			elapsed = 0
 		return
@@ -473,9 +486,30 @@ func _draw() -> void:
 		draw_line(Vector2(boss_x, FLOOR-3), Vector2(boss_x+direction*75, FLOOR-3), Color.SALMON, 3)
 	var height := float(sprite.get_height()) * squash.y
 	var center := Vector2(boss_x, FLOOR - boss_rise - height / 2)
-	draw_set_transform(center + boss_fall.offset() + Vector2(0, 8.0 * boss_fall.down()), spin + boss_fall.lean() * 2.0 - boss_fall.away * 1.2 * boss_fall.down(), squash)
-	draw_texture_rect(sprite, Rect2(-sprite.get_size() / 2, sprite.get_size()), false)
-	draw_set_transform(Vector2.ZERO)
+	if phase != "explore" and (phase != "opening" or opening_time >= 3.6):
+		var entrance_x := 0.0
+		if phase == "opening":
+			entrance_x = lerpf(90.0, 0.0, smoothstep(0.0, 1.0, clampf((opening_time - 3.6) / 3.2, 0.0, 1.0)))
+		draw_set_transform(center + Vector2(entrance_x, 0) + boss_fall.offset() + Vector2(0, 8.0 * boss_fall.down()), spin + boss_fall.lean() * 2.0 - boss_fall.away * 1.2 * boss_fall.down(), squash)
+		if phase == "opening" and opening_time < 6.8:
+			var frame: int = int((opening_time - 3.6) * 7.5) % 6
+			draw_texture_rect_region(SNEAK_FRAMES, Rect2(-34, -38, 68, 76), Rect2(frame * 68, 0, 68, 76))
+		else:
+			draw_texture_rect(sprite, Rect2(-sprite.get_size() / 2, sprite.get_size()), false)
+		draw_set_transform(Vector2.ZERO)
+	if phase == "opening":
+		# Repaint the cart over the spirit so it emerges from behind the stall.
+		var source_size := Vector2(MARKET_BACKGROUND.get_size())
+		var cart := Rect2(807, 315, 115, 110)
+		var source := Rect2(cart.position * source_size / Vector2(960, 540), cart.size * source_size / Vector2(960, 540))
+		draw_texture_rect_region(MARKET_BACKGROUND, cart, source)
+		if opening_time < 3.6:
+			var bob := sin(opening_time * 8.0) * 3.0
+			draw_line(Vector2(805, 376 + bob), Vector2(797, 396 + bob), Color("e9d2ad"), 2.0)
+			for berry in 3:
+				draw_circle(Vector2(804 - berry * 2.0, 377 + berry * 5.0 + bob), 4.0, Color("d94132"))
+		if opening_time >= 1.6 and opening_time < 3.6:
+			_label("小语：咦？谁在这辆车后面？", Vector2(470, 285), 17)
 	if phase == "dialogue" and after_lines == "peace" and candy_offered:
 		var candy := center + Vector2(-31, 4)
 		draw_line(candy, candy + Vector2(-5, 13), Color.IVORY, 2)
@@ -529,7 +563,8 @@ func _draw() -> void:
 	if phase == "failed":
 		_label("按 R 重新挑战", Vector2(285, 253), 21)
 	if phase == "peace":
-		_label("已记录纸灯妖的回忆 · Esc 暂停", Vector2(315, 92), 16)
+		var exit_hint := "E · 走向樱花树" if player.x >= 890.0 else "沿街往右，前往第五章"
+		_label(exit_hint, Vector2(360, 92), 16)
 	if paused:
 		_label("Paused · Esc: Resume · Q: Main Menu", Vector2(275, 258), 22)
 	portraits.draw(self)

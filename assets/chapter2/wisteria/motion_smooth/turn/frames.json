@@ -1,0 +1,162 @@
+{
+  "source": "/Users/shuwen/.codex/generated_images/01a1cddd-2bff-73b0-836e-50475e4bfff3/exec-15b61939-a4ed-4c72-8317-c4b2ef5f7bd8.png",
+  "grid": [
+    4,
+    2
+  ],
+  "cell_output": [
+    192,
+    192
+  ],
+  "foot_anchor": [
+    96,
+    182
+  ],
+  "processing": "Equal-cell slicing, alpha threshold 128, one fixed nearest-neighbor scale per sequence, foot alignment; no invented or interpolated poses.",
+  "frames": [
+    {
+      "file": "turn-00.png",
+      "scale": 0.38082191780821917,
+      "foot_in_cell": [
+        258.7793427230047,
+        425
+      ],
+      "paste": [
+        -3,
+        20
+      ],
+      "bounds": [
+        46,
+        43,
+        125,
+        182
+      ]
+    },
+    {
+      "file": "turn-01.png",
+      "scale": 0.38082191780821917,
+      "foot_in_cell": [
+        218.45689655172413,
+        423
+      ],
+      "paste": [
+        13,
+        21
+      ],
+      "bounds": [
+        61,
+        41,
+        144,
+        182
+      ]
+    },
+    {
+      "file": "turn-02.png",
+      "scale": 0.38082191780821917,
+      "foot_in_cell": [
+        219.38485804416405,
+        423
+      ],
+      "paste": [
+        12,
+        21
+      ],
+      "bounds": [
+        57,
+        40,
+        139,
+        182
+      ]
+    },
+    {
+      "file": "turn-03.png",
+      "scale": 0.38082191780821917,
+      "foot_in_cell": [
+        217.5924764890282,
+        423
+      ],
+      "paste": [
+        13,
+        21
+      ],
+      "bounds": [
+        53,
+        39,
+        137,
+        182
+      ]
+    },
+    {
+      "file": "turn-04.png",
+      "scale": 0.38082191780821917,
+      "foot_in_cell": [
+        226.31715210355986,
+        420
+      ],
+      "paste": [
+        10,
+        22
+      ],
+      "bounds": [
+        52,
+        41,
+        136,
+        182
+      ]
+    },
+    {
+      "file": "turn-05.png",
+      "scale": 0.38082191780821917,
+      "foot_in_cell": [
+        220.8,
+        420
+      ],
+      "paste": [
+        12,
+        22
+      ],
+      "bounds": [
+        54,
+        40,
+        133,
+        182
+      ]
+    },
+    {
+      "file": "turn-06.png",
+      "scale": 0.38082191780821917,
+      "foot_in_cell": [
+        218.65384615384616,
+        420
+      ],
+      "paste": [
+        13,
+        22
+      ],
+      "bounds": [
+        54,
+        41,
+        135,
+        182
+      ]
+    },
+    {
+      "file": "turn-07.png",
+      "scale": 0.38082191780821917,
+      "foot_in_cell": [
+        186.95808383233532,
+        420
+      ],
+      "paste": [
+        25,
+        22
+      ],
+      "bounds": [
+        71,
+        43,
+        146,
+        182
+      ]
+    }
+  ]
+}

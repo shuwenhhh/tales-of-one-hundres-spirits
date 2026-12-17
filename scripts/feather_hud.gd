@@ -1,6 +1,7 @@
 extends RefCounted
 
 var previous_hp: int = -1
+var feather_texture: Texture2D
 var departing: Array[Dictionary] = []
 
 func advance(delta: float, hp: int) -> void:
@@ -13,6 +14,14 @@ func advance(delta: float, hp: int) -> void:
 	departing = departing.filter(func(item: Dictionary) -> bool: return item.time < 1.3)
 
 func feather(canvas: CanvasItem, at: Vector2, filled: bool, alpha: float = 1.0, angle: float = 0.0) -> void:
+	if filled:
+		if feather_texture == null:
+			feather_texture = load("res://assets/ui/health_feather_anime.png")
+		if feather_texture != null:
+			canvas.draw_set_transform(at, angle)
+			canvas.draw_texture_rect(feather_texture, Rect2(-19, -15, 38, 30), false, Color(1, 1, 1, alpha))
+			canvas.draw_set_transform(Vector2.ZERO)
+			return
 	# Curved anime down feather: soft pointed barbs, cool underside, fine shaft.
 	var shape := PackedVector2Array([Vector2(-6, 10), Vector2(-9, 6), Vector2(-6, 6), Vector2(-10, 1), Vector2(-7, 2), Vector2(-9, -4), Vector2(-6, -2), Vector2(-6, -9), Vector2(-3, -6), Vector2(0, -13), Vector2(2, -10), Vector2(9, -17), Vector2(7, -8), Vector2(5, -4), Vector2(8, -6), Vector2(5, 1), Vector2(2, 3), Vector2(5, 2), Vector2(1, 8), Vector2(-3, 10)])
 	for i in shape.size():
@@ -30,7 +39,7 @@ func feather(canvas: CanvasItem, at: Vector2, filled: bool, alpha: float = 1.0, 
 			var base := Vector2(-4 + i * 2, 7 - i * 4)
 			canvas.draw_line(at + base.rotated(angle), at + (base + Vector2(-4, -4)).rotated(angle), Color(Color("dcebf4"), alpha), 1.0, true)
 
-func health(canvas: CanvasItem, hp: int, maximum: int = 6) -> void:
+func health(canvas: CanvasItem, hp: int, maximum: int = 5) -> void:
 	for i in maximum:
 		feather(canvas, Vector2(43 + i * 27, 62), i < hp)
 	for item: Dictionary in departing:

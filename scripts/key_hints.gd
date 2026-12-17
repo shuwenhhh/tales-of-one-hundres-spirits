@@ -28,11 +28,10 @@ static func draw(canvas: CanvasItem, font: Font, hints: Array) -> void:
 		# A tile in use sinks two pixels and turns gold.
 		var corner := Vector2(RIGHT - TILE - STEP * (hints.size() - 1 - i), TOP + (2.0 if lit else 0.0))
 		var outline := _tile(corner)
-		if not lit:
-			canvas.draw_colored_polygon(_tile(corner + Vector2(0, 3)), Color(0.02, 0.03, 0.06, 0.8))
-		canvas.draw_colored_polygon(outline, GOLD if lit else Color(0.09, 0.11, 0.19, 0.92))
+		if lit:
+			canvas.draw_circle(corner + Vector2(22, 22), 23, Color(GOLD, 0.18))
 		outline.append(outline[0])
-		canvas.draw_polyline(outline, Color(1.0, 0.97, 0.85) if lit else Color(IVORY, 0.75), 1.5)
+		canvas.draw_arc(corner + Vector2(22, 22), 23, 0.2, TAU - 0.2, 32, Color(IVORY, 0.7), 1.0, true)
 		var center := corner + Vector2(TILE, TILE) * 0.5
 		var ink := INK if lit else IVORY
 		var accent := Color(0.75, 0.3, 0.12) if lit else GOLD
@@ -56,7 +55,7 @@ static func draw(canvas: CanvasItem, font: Font, hints: Array) -> void:
 		var locked: bool = hints[i].size() > 3 and hints[i][3]
 		if locked:
 			canvas.draw_colored_polygon(_tile(corner), Color(0.05, 0.06, 0.11, 0.68))
-		var title := LANG.t(action)
+		var title: String = {"Attack": "挥伞", "Charge": "蓄力", "Spin": "旋伞", "Guard": "撑伞", "Dodge": "闪避", "Roll": "冲刺"}.get(action, action)
 		var title_at := Vector2(corner.x - 20.0, TOP + TILE + 18.0)
 		canvas.draw_string(font, title_at + Vector2(1, 1), title, HORIZONTAL_ALIGNMENT_CENTER, TILE + 40.0, 12, Color(0, 0, 0, 0.75))
 		canvas.draw_string(font, title_at, title, HORIZONTAL_ALIGNMENT_CENTER, TILE + 40.0, 12, GOLD if lit else Color(IVORY, 0.4 if locked else 1.0))

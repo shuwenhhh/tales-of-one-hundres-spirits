@@ -6,6 +6,9 @@ const CHEST := preload("res://assets/chapter0/encounter/chest.png")
 const SPIRIT := preload("res://assets/chapter0/encounter/spirit.png")
 const GIRL := preload("res://assets/chapter1/pixel/girl/pose_0.png")
 const UMBRELLA := preload("res://assets/chapter1/pixel/girl/umbrella.png")
+const STORY_CHERISHED := preload("res://assets/chapter0/story/cherished.png")
+const STORY_FORGOTTEN := preload("res://assets/chapter0/story/forgotten.png")
+const STORY_RAIN_WALK := preload("res://assets/chapter0/story/rain_again.png")
 const TRANSFORM_TIME := 1.15
 const FONT := preload("res://assets/chapter1/chinese.ttc")
 const BOX := Rect2(565, 352, 103, 65)
@@ -16,15 +19,18 @@ const JOURNEY := preload("res://scripts/journey_state.gd")
 const CANOPY := preload("res://assets/chapter0/encounter/sky_canopy.png")
 const TRANSITION := preload("res://scripts/scene_transition.gd")
 const LINES: Array[String] = [
-	"伞妖：哎哟。多谢！我这只脚都坐麻了。",
-	"小语：你只有一只脚，还能把箱子晃得这么响？",
-	"伞妖：我敲了半天呢。雨这么好，错过多可惜。",
-	"小语：你一直在里面等下雨吗？",
-	"伞妖：从前那家的姑娘，下雨就带我出门。搬家那天，她把我收进箱子里……我以为，只是等下一个雨天。",
-	"伞妖：你看，空地上落雨了。能再撑我一次吗？",
-	"小语：好。可要是下一滴在很远的地方呢？",
-	"伞妖：朝那边走，按一下 Shift 就能冲刺。握紧我，别光顾着自己跑！",
-	"伞妖：我来数。天上那十滴亮亮的雨，全接住才算一轮。漏了一滴，我们就从头再数。"
+	"伞妖：哎哟……总算出来了！",
+	"小语：刚才是你在敲箱子？",
+	"伞妖：我听见下雨了。这家从前可热闹了，廊下挂满漂亮的伞。姑娘出门，总爱挑我。",
+	"小语：那你怎么被收起来了？",
+	"伞妖：后来新伞越来越多，我就被压到了箱底。每次箱盖打开，我都以为终于轮到我了。",
+	"伞妖：可我明明还好好的，伞骨一根都没断呢……",
+	"小语：你还想跟她出去吗？",
+	"伞妖：我想再听听雨落在身上的声音。嗒，嗒嗒……从前走过整条街，都能听见。",
+	"小语：那我撑着你，好不好？",
+	"伞妖：真的？你看，空地上有亮亮的雨点！带我去接十滴吧，我来数！",
+	"小语：好，你可要接稳了。",
+	"伞妖：放心！你握紧我就行！"
 ]
 
 enum Phase { WAITING, OPENING, JUMPING, TALKING, UNFURL, RAIN, REJOICE, ENDING, TRANSFORMING, FINISHED }
@@ -38,11 +44,11 @@ var spirit_x := 0.0
 var hop_phase := 0.0
 var line := 0
 const END_LINES: Array[String] = [
-	"伞妖：嗒，嗒，嗒！一滴都没漏！我还记得这个声音！",
-	"伞妖：以前她跑起来，雨就在我头顶上唱。刚才有那么一会儿……我又听见了。",
-	"小语：下回下雨，还一起听吗？",
-	"伞妖：下回？我现在就跟你走！天晴了也带上我，好不好？",
-	"小语：好。晴天也一起走。"
+	"伞妖：十滴！一滴都没漏！……你的袖子没湿吧？",
+	"小语：干干的。你还是很好用呀。",
+	"伞妖：那……下回下雨，还带上我吗？",
+	"小语：现在就带上。我们还有很远的路呢。",
+	"伞妖：好！等雨停了，记得把我晾一晾。"
 ]
 const SKY_X := [497.0, 339.0, 172.0, 409.0, 561.0, 305.0, 130.0, 363.0, 540.0, 325.0]
 var dash_left := 0.0
@@ -56,6 +62,7 @@ var missed := false
 var impact := Vector2.ZERO
 var walk := preload("res://scripts/hero_walk.gd").new()
 var dialogue := preload("res://scripts/dialogue_box.gd").new()
+var portraits = preload("res://scripts/story_portraits.gd").new(0)
 var rain_bgm := preload("res://scripts/bgm.gd").new()
 var catch_audio := AudioStreamPlayer.new()
 var miss_audio := AudioStreamPlayer.new()
@@ -120,6 +127,21 @@ func next_line() -> void:
 		if phase == Phase.TRANSFORMING:
 			walk.advance(0, false)
 			JOURNEY.complete_chapter(scene_file_path, END_LINES)
+
+func draw_story_dialogue() -> void:
+	portraits.draw(self)
+	var memory: Texture2D = null
+	if phase == Phase.TALKING:
+		if line in [2, 3]:
+			memory = STORY_CHERISHED
+		elif line in [4, 5, 6]:
+			memory = STORY_FORGOTTEN
+		elif line in [7, 8]:
+			memory = STORY_RAIN_WALK
+	if memory != null:
+		var size: Vector2 = memory.get_size()
+		size *= 246.0 / maxf(size.x, size.y)
+		draw_texture_rect(memory, Rect2(Vector2(480, 210) - size / 2.0, size), false, Color(1, 1, 1, portraits.shown))
 
 func _physics_process(delta: float) -> void:
 	if phase == Phase.TALKING or phase >= Phase.REJOICE:
@@ -215,6 +237,11 @@ func _process(delta: float) -> void:
 		elapsed = 0.0
 	elif phase in [Phase.TALKING, Phase.ENDING] and dialogue.advance_time(delta, Input.is_physical_key_pressed(KEY_CTRL)):
 		next_line()
+	var talking: bool = phase in [Phase.TALKING, Phase.ENDING] and dialogue.visible
+	var remembering: bool = phase == Phase.TALKING and line in [4, 5, 6, 7]
+	var girl_face: int = 2 if remembering else 0
+	var spirit_face: int = 2 if phase == Phase.ENDING else (1 if remembering else 0)
+	portraits.tick(delta, talking, true, girl_face, spirit_face)
 	queue_redraw()
 
 func _draw() -> void:
@@ -223,6 +250,9 @@ func _draw() -> void:
 		var y := fposmod(i * 57.3 + elapsed * (202 + i % 7 * 13), 448.0)
 		var px := fposmod(i * 313.9 - y * 0.035, 960.0)
 		draw_line(Vector2(px,y),Vector2(px+0.35,y-6-i%5),Color(.79,.83,.94,.12),1,true)
+	if portraits.visible():
+		draw_story_dialogue()
+		return
 	var pivot := Vector2(BOX.get_center().x, BOX.end.y)
 	if phase == Phase.WAITING:
 		var angle := sin(elapsed * 20) * (0.028 + 0.018 * sin(elapsed * 4))
@@ -266,7 +296,7 @@ func _draw() -> void:
 
 func held_grip() -> Vector2:
 	var grip: Vector2 = walk.carry_grip() if walk.walking else Vector2(-2, -24)
-	return Vector2(x + grip.x * facing, FLOOR_Y + grip.y)
+	return Vector2(x + grip.x * facing, player_y + grip.y)
 
 func draw_held_umbrella(grip: Vector2, opacity: float) -> void:
 	draw_set_transform(grip.round(), 0.38 * facing, Vector2(facing, 1))
