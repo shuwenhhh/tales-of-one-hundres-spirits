@@ -1,4 +1,7 @@
 extends Node2D
+var feather_hud = preload("res://scripts/feather_hud.gd").new()
+
+var dash_feedback = preload("res://scripts/dash_feedback.gd").new()
 
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const TRANSITION := preload("res://scripts/scene_transition.gd")
@@ -8,6 +11,9 @@ const FLOOR_Y = 429.0
 const WALK_SPEED := 120.0
 const SAVE_PATH = "user://chapter1_memory.cfg"
 const MAX_RESOLVE = 30
+const OPENING_ATTACKS := ["diagonal_cast", "wrap", "dash_prepare", "cast"]
+var opening_step: int = 0
+const MAX_PLAYER_HP := 5
 const NEXT_CHAPTER := "res://chapter2.tscn"
 const RIGHT_EXIT_X := 925.0
 const BODY_GAP := 84.0
@@ -39,11 +45,28 @@ var facing = 1
 var moving = false
 var walk = preload("res://scripts/hero_walk.gd").new()
 var silk_guard = preload("res://scripts/silk_guard.gd").new()
+# Her drawn moves and the new ones (roll, spin, plunge, heavy thrust, glide), shared by the chapters.
+var hero_moves = preload("res://scripts/xiaoyu_moves.gd").new()
 var inventory = preload("res://scripts/inventory_panel.gd").new()
 var guard_practiced: bool = false
+const BLOOM := preload("res://scripts/bloom_burst.gd")
+const FX_LAYER := preload("res://scripts/fx_layer.gd")
+const KeyHints := preload("res://scripts/key_hints.gd")
+const SceneLayers := preload("res://scripts/scene_layers.gd")
+const WishTrail := preload("res://scripts/wish_trail.gd")
+const Wishes := preload("res://scripts/wishes.gd")
+const LANG := preload("res://scripts/lang.gd")
+const POPUP_TIME := 0.7
+var battle_bgm = preload("res://scripts/bgm.gd").new()
+var hit_fx = preload("res://scripts/hit_spark.gd").new()
+var bloom = BLOOM.new()
+var cotton = preload("res://scripts/cotton_burst.gd").new()
+var fx_layer = FX_LAYER.new()
+# Floating damage numbers: {"at": Vector2, "text": String, "age": float, "color": Color}
+var popups: Array[Dictionary] = []
 var lesson_prompt: Label
 var lesson_reveal: float = 0.0
-var hp = 6
+var hp = MAX_PLAYER_HP
 var resolve = MAX_RESOLVE
 var phase = "explore"
 var clock_time = 0.0
@@ -80,6 +103,23 @@ var impact_time := 0.0
 var attack_number = 0
 var boss_rng := RandomNumberGenerator.new()
 var last_boss_attack: String = ""
+# The beat after the last blow: the spirit goes down before anyone speaks.
+var boss_fall = preload("res://scripts/boss_fall.gd").new()
+# Grandmother's skill sets: runs of her four attacks, drawn at random.
+var skill_sets = preload("res://scripts/boss_sets.gd").new([
+	["连珠丝", ["diagonal_cast", "diagonal_cast", "cast"]],
+	["穿梭", ["dash_prepare", "diagonal_cast", "dash_prepare"]],
+	["收网", ["cast", "diagonal_cast", "wrap"]],
+	["织茧", ["diagonal_cast", "dash_prepare", "wrap"]],
+	["乱丝", ["cast", "dash_prepare", "cast", "diagonal_cast"]],
+])
+
+# Checks run with the weighted choice they were written for; a real fight
+# draws from the skill sets. A recording can ask for the sets in test mode.
+var force_sets := false
+
+func use_sets() -> bool:
+	return force_sets or not test_mode
 var ground_attacks: int = 0
 var recovery_duration: float = 1.6
 var rest_duration: float = 1.0
@@ -124,6 +164,7 @@ static func pixel_texture(path: String) -> Texture2D:
 	return tex
 
 func _ready():
+	add_child(dash_feedback)
 	boss_rng.randomize()
 	if not test_mode:
 		JOURNEY.remember_chapter("res://chapter1.tscn")
@@ -131,8 +172,11 @@ func _ready():
 		reduce_shake = bool(JOURNEY.preferences().get_value("settings", "reduce_shake", false))
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	walk.setup_audio(self)
-	background = pixel_texture("res://assets/chapter1/backgrounds/rain_town_pixel_v1.png")
+	background = pixel_texture("res://assets/chapter1/backgrounds/chapter1_approved_clouds_20261214.png")
 	combat_sounds.setup(self)
+	battle_bgm.setup(self, "res://assets/audio/music/silk_battle.mp3", -8.0)
+	fx_layer.painter = draw_fx
+	add_child(fx_layer)
 	dialogue_box.mount(self)
 	story_portraits = pixel_texture("res://assets/chapter1/story_dialogue/portraits.png")
 	story_panic = pixel_texture("res://assets/chapter1/story_dialogue/grandmother_panic.png")
@@ -143,10 +187,12 @@ func _ready():
 	story_cocoon = pixel_texture("res://assets/chapter1/story_dialogue/cocoon.png")
 	# Chapter One always begins before this playthrough's gift, even on old saves.
 	silk_guard.setup(false)
+	hero_moves.setup(self, FLOOR_Y, 0.34, {"attack_time": "attack", "attack_cooldown": "attack_cd", "dash_time": "dash", "dash_cooldown": "dash_cd", "invincible": "invulnerable"})
 	guard_practiced = JOURNEY.silk_guard_practiced()
 	inventory.mount(self)
+	WishTrail.attach(self, 1)
 	lesson_prompt = Label.new()
-	lesson_prompt.text = "Press K · Open the umbrella"
+	lesson_prompt.text = "按 K 撑开雨伞\n亲自撑开一次，继续故事"
 	lesson_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lesson_prompt.add_theme_font_override("font", font)
 	lesson_prompt.add_theme_font_size_override("font_size", 18)
@@ -179,6 +225,7 @@ func _ready():
 	queue_redraw()
 
 func _unhandled_key_input(event):
+	hero_moves.key_event(event)
 	if not event.pressed or event.echo:
 		return
 	var key = event.physical_keycode
@@ -249,6 +296,9 @@ func _unhandled_key_input(event):
 		return
 	if silk_guard.active():
 		return
+	# Her moves all use the umbrella, so they need it in hand.
+	if equipped and hero_moves.press(key):
+		return
 	if key in [KEY_SPACE, KEY_SHIFT]:
 		silk_guard.interrupt_close()
 	if key == KEY_E and absf(player.x - boss.x) < 110 and phase in ["explore", "peace"]:
@@ -257,7 +307,7 @@ func _unhandled_key_input(event):
 		equipped = not equipped
 		attack = 0
 		buffered_attack = 0
-	if key == KEY_SPACE and player.y >= FLOOR_Y - 1:
+	if event.is_action_pressed(&"jump") and player.y >= FLOOR_Y - 1:
 		vy = -355
 	if key == KEY_SHIFT and dash_cd <= 0:
 		var direction := int(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - int(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
@@ -272,7 +322,7 @@ func _unhandled_key_input(event):
 			dash_speed = maxf(dash_speed, absf(exit_x - player.x) / .18)
 		dash = 0.18
 		dash_cd = 0.9
-		invulnerable = maxf(invulnerable, 0.23)
+		invulnerable = maxf(invulnerable, 0.35)
 	if key == KEY_J:
 		begin_attack()
 
@@ -347,7 +397,7 @@ func start_dialogue(lines: Array[String], next_phase: String):
 	combat_sounds.stop("silk_charge")
 	var story_breaks := PackedStringArray()
 	if next_phase == "peace" and resolve <= 0:
-		story_breaks = PackedStringArray(["I used to be a silkworm", "I made myself a little cocoon", "I thought if I waited", "I dreamed I could fly", "Someone put my cocoon", "They wanted the silk", "I suppose they had no use", "Now, take this"])
+		story_breaks = PackedStringArray(["我给自己结了一个小小的茧", "我以为，只要在里面等待得足够久", "就能长出翅膀", "我常常梦见自己飞了起来", "想去哪里", "后来有人把我的茧放进了沸水里", "他们抽出一根根细丝", "我在滚烫的水里翻涌", "我的翅膀已经伤痕累累", "那是我最快乐的时光", "也许，无法飞翔的翅膀", "它让我记得", "谢谢你", "拿着这个吧", "嗯。我把它织进了你的伞里", "试着把伞打开吧"])
 	elif next_phase == "battle":
 		story_breaks = PackedStringArray(["Hot...", "Yes. It is hot.", "Very... hot...", "AAAAAAH!!", "HOT! HOT! HOT!!", "IT BURNS!!", "The water...", "I can hear it boiling...", "Please...", "Make it stop."])
 	dialogue = dialogue_box.merge_lines(lines, 2 if next_phase == "battle" and not granny_stood else 0, story_breaks)
@@ -372,29 +422,39 @@ func start_dialogue(lines: Array[String], next_phase: String):
 	dialogue_box.show_line(dialogue[0])
 	if not test_mode:
 		if next_phase == "battle":
-			JOURNEY.meet_chapter("res://chapter1.tscn", dialogue)
+			JOURNEY.meet_chapter("res://chapter1.tscn", lines)
 		elif next_phase == "peace" and resolve <= 0:
+			# Unmerged source lines, so the journal can show them in either language.
 			var recorded: Array[String] = []
-			for entry: String in dialogue:
+			for entry: String in lines:
 				if entry != SILK_LESSON:
 					recorded.append(entry)
 			JOURNEY.complete_chapter("res://chapter1.tscn", recorded)
 
 func next_line():
+	if boss_fall.busy():
+		return
 	line_index += 1
 	if line_index < dialogue.size() and dialogue[line_index] == SILK_LESSON:
 		silk_guard.enabled = true
-		if not guard_practiced:
-			phase = "silk_lesson"
-			silk_guard.cooldown = 0
-			silk_guard.cancel()
-			dialogue_box.hide()
-			return
-		line_index += 1
+		# Practice the gift on every playthrough, including existing saves.
+		phase = "silk_lesson"
+		silk_guard.cooldown = 0
+		silk_guard.cancel()
+		dialogue_box.hide()
+		return
 	if line_index < dialogue.size():
 		dialogue_box.show_line(dialogue[line_index])
 	if line_index >= dialogue.size():
 		dialogue_box.hide()
+		if after_dialogue == "peace" and resolve <= 0 and use_sets():
+			# Back from the close-up to the road, through the dark.
+			if not boss_fall.is_inside_tree():
+				add_child(boss_fall)
+			boss_fall.dip(func() -> void:
+				phase = "peace"
+				unlock_memory())
+			return
 		phase = after_dialogue
 		if phase == "battle":
 			# The portrait conversation stays continuous; stand when combat begins.
@@ -410,7 +470,7 @@ func enter_next_chapter() -> void:
 	silk_guard.cancel()
 	walk.stop_audio()
 	combat_sounds.stop_all()
-	var error := TRANSITION.start(get_tree(), NEXT_CHAPTER, _chapter_transition_failed)
+	var error: Error = preload("res://scripts/interlude.gd").go(get_tree(), 2, _chapter_transition_failed) if use_sets() else TRANSITION.start(get_tree(), NEXT_CHAPTER, _chapter_transition_failed)
 	if error != OK:
 		_chapter_transition_failed(error)
 
@@ -447,7 +507,7 @@ func retry():
 	recoil = 0
 	shake_time = 0
 	buffered_attack = 0
-	hp = 6
+	hp = MAX_PLAYER_HP
 	resolve = MAX_RESOLVE
 	vy = 0
 	dash = 0
@@ -463,6 +523,8 @@ func retry():
 	boss_time = 0
 	attack_number = 0
 	last_boss_attack = ""
+	skill_sets.reset()
+	opening_step = 0
 	ground_attacks = 0
 	recovery_duration = 1.6
 	rest_duration = 1.0
@@ -473,7 +535,23 @@ func retry():
 	phase = "battle"
 
 func _process(delta: float) -> void:
+	feather_hud.advance(delta, hp)
+	skill_sets.tick(delta)
+	dash_feedback.advance(delta, dash > 0.0, player, facing, frames[3])
 	weather.advance(delta)
+	hero_moves.tick(delta)
+	var frozen: bool = paused or memory_open or inventory.opened
+	battle_bgm.update(phase == "battle", delta, frozen)
+	fx_layer.visible = not frozen and phase != "dialogue"
+	fx_layer.position = world_offset
+	if not frozen:
+		hit_fx.advance(delta)
+		bloom.advance(delta)
+		cotton.advance(delta)
+		for i in range(popups.size() - 1, -1, -1):
+			popups[i].age += delta
+			if popups[i].age >= POPUP_TIME:
+				popups.remove_at(i)
 	queue_redraw()
 	dialogue_box.visible = phase == "dialogue" and not paused and not memory_open and not inventory.opened
 	lesson_prompt.visible = phase == "silk_lesson" and not paused and not memory_open
@@ -490,6 +568,11 @@ func _physics_process(dt):
 		combat_sounds.stop_all()
 		return
 	if phase == "leaving":
+		return
+	if phase == "falling":
+		# Nothing moves but Xiaoyu coming back down, while the spirit falls.
+		player.y = move_toward(player.y, FLOOR_Y, 520.0 * dt)
+		queue_redraw()
 		return
 	silk_guard.advance(dt, phase in ["explore", "battle", "peace", "silk_lesson", "silk_reveal"])
 	if phase == "silk_lesson":
@@ -550,13 +633,15 @@ func _physics_process(dt):
 		facing = silk_guard.facing
 	elif axis != 0:
 		silk_guard.interrupt_close()
+	if hero_moves.rooted():
+		axis = 0
 	moving = axis != 0
 	var dash_active: bool = dash > 0.0
 	if dash > 0:
 		player.x += facing * dash_speed * dt
 		dash -= dt
 	else:
-		player.x += axis * WALK_SPEED * dt
+		player.x += (axis * WALK_SPEED * hero_moves.pace() + hero_moves.drive()) * dt
 		if axis != 0:
 			facing = int(axis)
 	vy += 940 * dt
@@ -565,6 +650,12 @@ func _physics_process(dt):
 		player.y = FLOOR_Y
 		vy = 0
 	player.x = clampf(player.x, 30, 930)
+	hero_moves.physics(dt)
+	if phase == "battle":
+		# The spin, the plunge and the heavy thrust count as umbrella blows.
+		var struck: int = hero_moves.strike(boss.x, FLOOR_Y - boss.y)
+		if struck > 0:
+			_hero_move_hit(struck)
 	if phase == "peace" and resolve <= 0 and player.x >= RIGHT_EXIT_X and (axis > 0 or (dash > 0 and facing > 0)):
 		phase = "leaving"
 		call_deferred("enter_next_chapter")
@@ -594,7 +685,7 @@ func _physics_process(dt):
 					trigger_impact()
 					separate_after_hit(dash_active)
 					if resolve <= 0:
-						win_battle()
+						fall_then_win()
 					else:
 						respond_to_ground_hit()
 					break
@@ -647,15 +738,15 @@ func separate_after_hit(dash_active: bool = false) -> void:
 	separate_bodies(HIT_GAP, side, 0.65)
 
 func respond_to_ground_hit() -> void:
-	if phase != "battle" or boss.y < FLOOR_Y - 10.0 or boss_state not in ["rest", "recover", "land", "cast", "volley", "diagonal_cast", "release"]:
+	if phase != "battle" or boss.y < FLOOR_Y - 10.0 or boss_state not in ["rest", "recover"]:
 		return
 	ground_hit_count = ground_hit_count + 1 if battle_time - last_ground_hit <= 1.05 else 1
 	last_ground_hit = battle_time
-	if ground_hit_count >= 2:
+	if ground_hit_count >= 3:
 		var away := signf(boss.x - player.x)
 		if away == 0.0:
 			away = -float(facing)
-		var retreat: float = clampf(boss.x + away * 110.0, 95.0, 865.0)
+		var retreat: float = clampf(boss.x + away * 75.0, 95.0, 865.0)
 		# At a wall, lift off in place rather than bulldozing the player sideways.
 		if absf(retreat - boss.x) < 55.0:
 			retreat = boss.x
@@ -718,7 +809,7 @@ func update_boss(dt):
 	boss_time += dt
 	match boss_state:
 		"sidestep":
-			boss.x = move_toward(boss.x, evasion_target_x, 360.0 * dt)
+			boss.x = move_toward(boss.x, evasion_target_x, 220.0 * dt)
 			if boss_time >= .38:
 				enter_boss_state("rest")
 		"rest":
@@ -727,7 +818,12 @@ func update_boss(dt):
 			boss_direction = -1 if player.x < boss.x else 1
 			if boss_time >= rest_duration:
 				boss_direction = -1 if player.x < boss.x else 1
-				var chosen := choose_boss_attack()
+				var chosen: String
+				if use_sets() and opening_step < OPENING_ATTACKS.size():
+					chosen = OPENING_ATTACKS[opening_step]
+					opening_step += 1
+				else:
+					chosen = skill_sets.next() if use_sets() else choose_boss_attack()
 				last_boss_attack = chosen
 				ground_attacks = 0 if chosen == "wrap" else ground_attacks + 1
 				enter_boss_state(chosen)
@@ -827,9 +923,9 @@ func enter_boss_state(state: String):
 	if state == "diagonal_cast":
 		silk_aim = player + Vector2(0,-36)
 	if state == "recover":
-		recovery_duration = boss_rng.randf_range(1.05, 1.45) if previous_state == "land" else boss_rng.randf_range(.65, .95)
+		recovery_duration = boss_rng.randf_range(.90, 1.20) if previous_state == "land" else boss_rng.randf_range(.55, .80)
 	if state == "rest":
-		rest_duration = boss_rng.randf_range(.22, .42)
+		rest_duration = boss_rng.randf_range(.18, .36)
 	if state in ["recover", "air_fire"]:
 		recovery_hit = false
 
@@ -843,8 +939,10 @@ func damage_player(source: Vector2 = Vector2(INF, INF)):
 	if invulnerable > 0 or phase != "battle":
 		return
 	silk_guard.cancel()
+	hero_moves.hurt()
 	hp -= 1
-	invulnerable = 1.2
+	bloom.burst(player + Vector2(0, -32), BLOOM.SILK, 14, 280.0)
+	invulnerable = 1.8
 	if hp <= 0:
 		phase = "failed"
 		combat_sounds.stop_all()
@@ -853,6 +951,17 @@ func damage_player(source: Vector2 = Vector2(INF, INF)):
 func spawn_silk(pos: Vector2, velocity: Vector2, length: float = 44.0):
 	bullets.append({"pos": pos, "velocity": velocity, "life": 5.0,"length":length})
 
+func _hero_move_hit(amount: int) -> void:
+	if phase != "battle":
+		return
+	resolve = maxi(0, resolve - amount)
+	hit_position = Vector2(lerpf(player.x, boss.x, 0.7), player.y - 40.0)
+	trigger_impact(amount)
+	if resolve <= 0:
+		fall_then_win()
+	else:
+		respond_to_ground_hit()
+
 func _silk_counter_boss() -> void:
 	if phase != "battle":
 		return
@@ -860,7 +969,7 @@ func _silk_counter_boss() -> void:
 	hit_position = silk_guard.center(player)
 	trigger_impact()
 	if resolve <= 0:
-		win_battle()
+		fall_then_win()
 	else:
 		respond_to_ground_hit()
 
@@ -900,53 +1009,62 @@ func update_bullets(dt):
 		elif b.life <= 0 or b.pos.y > FLOOR_Y or b.pos.x < -30 or b.pos.x > 990 or b.pos.y < -40:
 			bullets.remove_at(i)
 
+func fall_then_win() -> void:
+	if not use_sets():
+		win_battle()
+		return
+	if not boss_fall.is_inside_tree():
+		add_child(boss_fall)
+	bullets.clear()
+	boss.y = FLOOR_Y
+	boss_state = "rest"
+	phase = "falling"
+	win_battle()
+
 func win_battle():
 	bullets.clear()
 	boss.y = FLOOR_Y
 	boss_state = "rest"
 	start_dialogue([
-		"Grandmother: ...Oh. It's stopped.",
-		"Xiaoyu: The spinning wheel?",
-		"Grandmother: The boiling, dear.",
-		"Xiaoyu: It's just rain now.",
-		"Grandmother: Hehe. So it is.",
-		"Xiaoyu: Grandma... what happened?",
-		"Grandmother: I used to be a silkworm.",
-		"Xiaoyu: A SILKWORM?!",
-		"Grandmother: What? Were you expecting a princess?",
-		"Xiaoyu: ...Maybe.",
-		"Grandmother: Ho ho!",
-		"Grandmother: I made myself a little cocoon.",
-		"Grandmother: I thought if I waited long enough, I'd grow wings and see the sky.",
-		"Grandmother: I dreamed I could fly wherever I pleased.",
-		"Xiaoyu: ...Did you?",
-		"Grandmother: No, dear.",
-		"Grandmother: Someone put my cocoon in boiling water.",
-		"Grandmother: They wanted the silk to make clothes.",
-		"Grandmother: I suppose they had no use for the wings.",
-		"Xiaoyu: ...That's not fair.",
-		"Grandmother: No. It wasn't.",
-		"Grandmother: But there were others, you know.",
-		"Grandmother: We were all waiting for our wings.",
-		"Grandmother: Will you remember us?",
-		"Xiaoyu: I promise.",
-		"Grandmother: Thank you, dear.",
-		"Grandmother: ...Oh, listen.",
-		"Xiaoyu: The rain?",
-		"Grandmother: It's cold.",
-		"Grandmother: How lovely.",
-		"Grandmother: Now, take this. The roads aren't safe at night.",
-		"Xiaoyu: Is this silk?",
-		"Grandmother: I wove it into your umbrella. Try opening it.",
+		"外婆：……啊，停下来了。",
+		"小语：纺车吗？",
+		"外婆：是沸腾的声音，孩子。",
+		"小语：现在只剩下雨声了。",
+		"外婆：呵呵，是啊。",
+		"小语：外婆……以前发生过什么？",
+		"外婆：我曾经是一只蚕。",
+		"外婆：我给自己结了一个小小的茧。",
+		"外婆：我以为，只要在里面等待得足够久……",
+		"外婆：就能长出翅膀，破茧而出，看见天空。",
+		"外婆：我常常梦见自己飞了起来。",
+		"外婆：想去哪里，就能飞到哪里。",
+		"小语：……后来呢？",
+		"外婆：后来有人把我的茧放进了沸水里。",
+		"外婆：他们抽出一根根细丝，将它们交错编织，做成丝绸和衣裳。",
+		"外婆：我在滚烫的水里翻涌，却发不出任何声音。",
+		"小语：……这不公平。",
+		"外婆：我的翅膀已经伤痕累累 但梦里曾经有翱翔在天空中快乐的时光",
+		"外婆：那是我最快乐的时光。",
+		"外婆：也许，无法飞翔的翅膀……也有它存在的意义。",
+		"外婆：它让我记得，自己曾经拥有过多么珍贵的梦。",
+		"外婆：谢谢你，愿意听我说完这个故事。",
+		"外婆：拿着这个吧。或许，它能修补你的雨伞。",
+		"小语：这是蚕丝吗？",
+		"外婆：嗯。我把它织进了你的伞里。",
+		"外婆：试着把伞打开吧。",
 		SILK_LESSON,
-		"Xiaoyu: The rain bounced right off.",
-		"Grandmother: It can stop more than rain. But you still need to dodge.",
-		"Xiaoyu: Thank you, Grandma!",
-		"Grandmother: Ho ho! Off you go, little one!",
+		"小语：雨被弹开了！",
+		"外婆：它能挡住的，可不只是雨。",
+		"小语：谢谢您，外婆！",
+		"外婆：希望它能陪着你，走完接下来的旅途。",
 	], "peace")
 
 func words(text: String, pos: Vector2, size: int = 16, color: Color = Color("d6dce8")):
-	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	draw_string(font, pos, LANG.t(text), HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+func draw_fx(canvas: CanvasItem) -> void:
+	bloom.draw(canvas)
+	hit_fx.draw(canvas)
 
 func panel(rect: Rect2):
 	draw_style_box(panel_style(), rect)
@@ -983,14 +1101,14 @@ func draw_story_dialogue() -> void:
 	var memory_column := -1
 	var memory_subject: Texture2D
 	if aftermath:
-		if line.contains("I used to be a silkworm"):
+		if line.contains("我曾经是一只蚕"):
 			memory_subject = story_silkworm
-		elif line.contains("little cocoon"):
+		elif line.contains("小小的茧"):
 			memory_subject = story_cocoon
-		if line.contains("boiling water") or line.contains("silk to make clothes"):
+		if line.contains("放进了沸水里") or line.contains("交错编织"):
 			memory_column = 2
-	var free_flight: bool = aftermath and line.contains("I dreamed I could fly")
-	var sky_dream: bool = aftermath and line.contains("I'd grow wings and see the sky")
+	var free_flight: bool = aftermath and line.contains("梦见自己飞了起来")
+	var sky_dream: bool = aftermath and line.contains("破茧而出，看见天空")
 	if memory_subject != null:
 		var size := memory_subject.get_size()
 		size *= 246.0 / maxf(size.x, size.y)
@@ -1016,10 +1134,9 @@ func _draw():
 	var strength: float = pow(shake_time / 0.18, 2) if not reduce_shake else 0.0
 	world_offset = Vector2(sin(feedback_clock*95)*3.0,cos(feedback_clock*113)*1.7)*strength
 	world_transform(Vector2.ZERO)
-	var source_size := background.get_size()
-	var source_floor := source_size.y * BACKGROUND_ROAD_Y
-	# Keep the full illustration while aligning the stone surface with actors and
-	# the spinning wheel. Both regions meet on the same source row, without a seam.
+	# Align the painted road with the actors' physics floor.
+	var source_size: Vector2 = background.get_size()
+	var source_floor: float = source_size.y * BACKGROUND_ROAD_Y
 	draw_texture_rect_region(background, Rect2(0, 0, 960, FLOOR_Y), Rect2(0, 0, source_size.x, source_floor))
 	draw_texture_rect_region(background, Rect2(0, FLOOR_Y, 960, 540 - FLOOR_Y), Rect2(0, source_floor, source_size.x, source_size.y - source_floor))
 	weather.draw(self)
@@ -1049,7 +1166,7 @@ func _draw():
 			pose = 4
 		elif boss_state == "land" or (boss_state == "recover" and boss_time < 0.5):
 			pose = 5
-	world_transform(boss + Vector2(attack_facing * 9 * recoil / 0.18, bob), -attack_facing * 0.045 * recoil/0.18, Vector2(-1 if boss_direction > 0 else 1, 1))
+	world_transform(boss + Vector2(attack_facing * 9 * recoil / 0.18, bob) + boss_fall.offset(), -attack_facing * 0.045 * recoil/0.18 + boss_fall.lean(), Vector2(-1 if boss_direction > 0 else 1, 1) * boss_fall.sink())
 	# One shared scale preserves the head size while dash/landing change the silhouette.
 	# Pixel poses are already at the shared 0.32 scale; draw 1:1 on whole pixels.
 	var size: Vector2 = boss_frames[pose].get_size()
@@ -1087,18 +1204,25 @@ func _draw():
 	draw_hero()
 	for bullet in bullets:
 		draw_silk_bundle(bullet)
+	cotton.draw(self)
+	for popup in popups:
+		# Damage numbers pop up large, then float upward and fade.
+		var floated: float = popup.age / POPUP_TIME
+		var popup_at: Vector2 = popup.at + Vector2(0, -46.0 * (1.0 - pow(1.0 - floated, 2.0)))
+		var popup_size: int = 34 if popup.age < 0.08 else 26
+		words(popup.text, popup_at + Vector2(2, 2), popup_size, Color(0.15, 0.02, 0.05, 1.0 - floated))
+		words(popup.text, popup_at, popup_size, Color(popup.get("color", Color(1.0, 0.32, 0.26)), 1.0 - floated * floated))
 	world_offset = Vector2.ZERO
 	world_transform(Vector2.ZERO)
-	panel(Rect2(18, 16, 340, 64))
 	words("CHAPTER 1 · ENDLESS THREADS", Vector2(30, 40), 18)
-	words("HEALTH  " + "●".repeat(hp) + "○".repeat(6 - hp), Vector2(30, 65), 16, Color("d6b68a"))
-	panel(Rect2(755, 16, 187, 64))
-	words("[1] Umbrella: " + ("On" if equipped else "Off"), Vector2(770, 40))
-	words("[M] Memories  " + ("1 / 1" if memory else "0 / 1"), Vector2(770, 65))
+	feather_hud.health(self, hp, MAX_PLAYER_HP)
+	draw_journey_status()
+	if phase in ["explore", "battle", "peace"]:
+		KeyHints.draw(self, font, hero_moves.key_hints())
 	if phase == "battle":
 		words("Grandmother's Grief", Vector2(420, 34), 16)
-		draw_rect(Rect2(350, 44, 260, 8), Color("273145"))
-		draw_rect(Rect2(350, 44, 260 * maxf(0, resolve) / MAX_RESOLVE, 8), Color("bfbbc8"))
+		feather_hud.boss(self, float(resolve) / MAX_RESOLVE)
+		skill_sets.draw(self, font, Vector2(480, 70))
 	if phase == "peace" and absf(player.x - boss.x) < 110:
 		words("[E] Listen", boss + Vector2(-35, -136), 16, Color("efd9a0"))
 	if phase == "failed":
@@ -1116,6 +1240,42 @@ func _draw():
 		for i in lines.size():
 			words(lines[i], Vector2(165, 210 + i * 32), 18)
 		words("M / Esc Close Memory Book", Vector2(580, 402), 15)
+
+func draw_journey_status() -> void:
+	var ivory := Color("eee1c6")
+	var muted := Color("a394b7")
+	var gold := Color("dcb980")
+	# Open silhouettes leave the rainy landscape visible behind the HUD.
+	var c := Vector2(832, 35)
+	var canopy := PackedVector2Array()
+	for i in 17:
+		var a: float = PI + PI * i / 16.0
+		canopy.append(c + Vector2(cos(a) * 19, sin(a) * 15))
+	canopy.append(c + Vector2(11, -3))
+	canopy.append(c + Vector2(5, 0))
+	canopy.append(c + Vector2(0, -3))
+	canopy.append(c + Vector2(-6, 0))
+	canopy.append(c + Vector2(-12, -3))
+	canopy.append(canopy[0])
+	draw_polyline(canopy, ivory if equipped else muted, 1.8, true)
+	for rib in [-12, 0, 12]:
+		draw_line(c + Vector2(0, -15), c + Vector2(rib, -2), Color(gold, 0.7), 1, true)
+	draw_line(c + Vector2(0, -17), c + Vector2(0, 13), ivory, 1.8, true)
+	draw_arc(c + Vector2(4, 13), 4, 0, PI, 12, ivory, 1.8, true)
+	draw_circle(c + Vector2(25, -10), 2.5, gold if equipped else muted)
+	words("1", Vector2(828, 69), 12, muted)
+	var scroll := Rect2(892, 21, 29, 29)
+	draw_rect(scroll, Color(ivory, 0.08), true)
+	draw_line(scroll.position, scroll.position + Vector2(0, 29), ivory, 1.5, true)
+	draw_line(scroll.end - Vector2(0, 29), scroll.end, ivory, 1.5, true)
+	for y in [21, 50]:
+		draw_line(Vector2(887, y), Vector2(926, y), gold, 2, true)
+		draw_circle(Vector2(887, y), 2, ivory)
+		draw_circle(Vector2(926, y), 2, ivory)
+	if memory:
+		draw_polyline(PackedVector2Array([Vector2(900, 42), Vector2(903, 33), Vector2(914, 27), Vector2(911, 37), Vector2(900, 42)]), ivory, 1.2, true)
+		draw_line(Vector2(898, 44), Vector2(913, 28), gold, 1, true)
+	words("M", Vector2(902, 69), 12, muted)
 
 func flight_pose() -> Dictionary:
 	if phase != "battle":
@@ -1248,14 +1408,17 @@ func draw_hero():
 	var lean: float = direction * extension * 0.05 if attack > 0 and not attack_up else 0.0
 	world_transform(Vector2.ZERO)
 	walk.draw_shadow(self, player, FLOOR_Y)
+	# One of her drawn moves, body and umbrella together; otherwise her usual pose below.
+	var moved: bool = equipped and hero_moves.draw(self, player + world_offset, false)
+	dash_feedback.paint(self)
 	world_transform(player+body_offset, lean, Vector2(direction, 1))
-	if not silk_guard.presenting():
+	if not moved and not silk_guard.presenting():
 		if pose == 0 and attack <= 0 and walk.walking and moving:
 			walk.draw_body(self, frames[0], tint)
 		else:
 			draw_texture_rect(frames[pose], Rect2(Vector2(-floorf(size.x/2), -size.y), size), false, tint)
 	world_transform(Vector2.ZERO)
-	if equipped and not silk_guard.presenting():
+	if equipped and not moved and not silk_guard.presenting():
 		var walking_pose: bool = pose == 0 and attack <= 0 and walk.walking and moving
 		var grip: Vector2 = walk.carry_grip() if walking_pose else Vector2(-2,-24)
 		var angle := 0.18 if walking_pose else 0.38
@@ -1287,6 +1450,8 @@ func draw_hero():
 				var side := aim.orthogonal() * (i-1)*3
 				draw_line(pivot+aim*25+side,pivot+aim*47+side,Color(0.6,0.94,1,0.45),1.1,true)
 	silk_guard.draw(self, player)
+	if equipped:
+		hero_moves.draw_effects(self, player + world_offset)
 	if phase == "silk_reveal":
 		for i in range(4):
 			var t := (.95 - lesson_reveal - .18 - i * .035) / .38
@@ -1321,7 +1486,11 @@ func extension_at(remaining: float) -> float:
 		return 1.0
 	return 1.0-smoothstep(0.18,0.34,elapsed)
 
-func trigger_impact():
+func trigger_impact(amount: int = 1):
+	var final_blow: bool = resolve <= 0
+	hit_fx.burst(hit_position, attack_facing, final_blow)
+	bloom.burst(hit_position, BLOOM.SILK, 26 if final_blow else 12, 360.0, Vector2(attack_facing, -0.45))
+	cotton.burst(hit_position + Vector2(attack_facing * 10, 0), 58.0 if final_blow else 34.0)
 	hit_feedback = 0.35
 	hit_stop = 0.065
 	recoil = 0.18

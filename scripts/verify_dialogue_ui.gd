@@ -96,14 +96,15 @@ func run() -> void:
 	root.add_child(third)
 	third.set_physics_process(false)
 	third.set_process(false)
-	third._start_opening()
+	third._start_call()
+	third._process(6.2)
 	for entry: String in third.lines:
 		third.dialogue_box.show_line(entry)
 		third.dialogue_box.reveal_or_continue()
 		await process_frame
 		await process_frame
 		check(third.dialogue_box.body_label.get_content_height() <= third.dialogue_box.body_label.size.y, "chapter three dialogue fits: " + entry.left(24))
-	third.dialogue_box.show_line(third.lines[7])
+	third.dialogue_box.show_line(third.lines[0])
 	third.dialogue_box.reveal_or_continue()
 	await shot("05_qingyan")
 	third.queue_free()

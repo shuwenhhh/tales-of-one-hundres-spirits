@@ -20,7 +20,7 @@ func run() -> void:
 	JOURNEY.complete_chapter("res://chapter3.tscn")
 	var gallery = preload("res://scripts/chapter_gallery.gd").new()
 	root.add_child(gallery)
-	check(gallery.cards.back().get_meta("scene") == SCENE, "Missing chapter selection card")
+	check(gallery.cards.any(func(card: Control) -> bool: return card.get_meta("scene") == SCENE), "Missing chapter selection card")
 	gallery.queue_free()
 	var game = load(SCENE).instantiate()
 	root.add_child(game)

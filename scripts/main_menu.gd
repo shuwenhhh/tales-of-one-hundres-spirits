@@ -2,9 +2,15 @@ extends Control
 
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const FRIENDS := preload("res://scripts/friend_stories.gd")
+const LANG := preload("res://scripts/lang.gd")
+const CHINESE_FONT := preload("res://assets/chapter1/chinese.ttc")
 const ART := preload("res://assets/ui/xiaoyu_umbrella_menu_v1.png")
 const IVORY := Color("eee4d0")
 const GOLD := Color("edcd84")
+const WISHES := preload("res://scripts/wishes.gd")
+var lanterns: Array = []
+var sky: Control
+var sky_clock := 0.0
 var menu: VBoxContainer
 var overlay: ColorRect
 var modal: PanelContainer
@@ -26,7 +32,8 @@ func _ready() -> void:
 	serif = SystemFont.new()
 	serif.font_names = PackedStringArray(["Georgia", "Times New Roman", "serif"])
 	var theme_resource := Theme.new()
-	theme_resource.default_font = serif
+	# The serif has no Chinese glyphs; Chinese uses the same font as the chapters.
+	theme_resource.default_font = CHINESE_FONT if LANG.is_zh() else serif
 	theme_resource.default_font_size = 19
 	theme_resource.set_color("font_color", "Label", IVORY)
 	theme = theme_resource
@@ -37,6 +44,13 @@ func _ready() -> void:
 	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(cover)
 	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	WISHES.refresh()
+	lanterns = WISHES.lanterns()
+	sky = Control.new()
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky.draw.connect(_draw_lanterns)
+	add_child(sky)
+	sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var column := VBoxContainer.new()
 	add_child(column)
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -45,7 +59,10 @@ func _ready() -> void:
 	column.anchor_top = 0.095
 	column.anchor_bottom = 0.85
 	column.add_theme_constant_override("separation", 0)
-	for entry in [["TALES OF A", 26, 34], ["HUNDRED", 34, 40], ["SPIRITS", 34, 40]]:
+	var title_lines := [["TALES OF A", 26, 34], ["HUNDRED", 34, 40], ["SPIRITS", 34, 40]]
+	if LANG.is_zh():
+		title_lines = [["百怪", 44, 56], ["物语", 44, 58]]
+	for entry in title_lines:
 		var title := add_label(column, entry[0], entry[1])
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title.custom_minimum_size.y = entry[2]
@@ -59,7 +76,7 @@ func _ready() -> void:
 	var resume := add_menu_button("Continue Journey", _continue_journey)
 	resume.disabled = JOURNEY.continue_scene().is_empty() and JOURNEY.completed_chapters().is_empty()
 	resume.focus_mode = Control.FOCUS_NONE if resume.disabled else Control.FOCUS_ALL
-	resume.tooltip_text = "Choose your next chapter or revisit a completed story." if not resume.disabled else "Begin a story to start your journey."
+	resume.tooltip_text = LANG.t("Choose your next chapter or revisit a completed story." if not resume.disabled else "Begin a story to start your journey.")
 	add_menu_button("Memories", _show_memories)
 	add_menu_button("Settings", _show_settings)
 	add_menu_button("Quit", func() -> void: get_tree().quit())
@@ -79,7 +96,25 @@ func _ready() -> void:
 	add_child(selection_marker)
 	buttons[0].grab_focus()
 
-func _process(_delta: float) -> void:
+# Sky lanterns in the painting's night sky, by the moon, with nothing written
+# on screen: a small one for each wish Xiaoyu has heard out, and a larger one
+# once the player has let their own go. What they say is read in the pack.
+const SKY_PLACES := [Vector2(0.335, 0.21), Vector2(0.42, 0.075), Vector2(0.31, 0.31), Vector2(0.4, 0.27), Vector2(0.365, 0.33)]
+
+func _draw_lanterns() -> void:
+	var scale_by := sky.size.y / 540.0
+	for slot in 5:
+		var up: bool = not lanterns.is_empty() if slot == 4 else WISHES.cleared(slot + 1)
+		if not up:
+			continue
+		var place: Vector2 = SKY_PLACES[slot] * sky.size
+		place += Vector2(sin(sky_clock * 0.35 + slot * 1.9) * 6.0, sin(sky_clock * 0.55 + slot * 1.3) * 8.0) * scale_by
+		var glow := 0.86 + 0.14 * sin(sky_clock * 1.9 + slot * 2.1)
+		WISHES.draw_waymark(sky, place, (9.5 if slot == 4 else 6.5) * scale_by, [1, 2, 3, 4], glow)
+
+func _process(delta: float) -> void:
+	sky_clock += delta
+	sky.queue_redraw()
 	var focused := get_viewport().gui_get_focus_owner()
 	selection_marker.visible = not overlay.visible and focused in buttons
 	if selection_marker.visible:
@@ -95,7 +130,7 @@ func add_label(parent: Node, text: String, font_size: int) -> Label:
 
 func add_menu_button(text: String, action: Callable) -> Button:
 	var button := Button.new()
-	button.text = text
+	button.text = LANG.t(text)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.custom_minimum_size.y = 40
 	button.add_theme_font_size_override("font_size", 21)
@@ -158,7 +193,7 @@ func _open_modal(title: String) -> void:
 		child.queue_free()
 	for button in buttons:
 		button.focus_mode = Control.FOCUS_NONE
-	add_label(modal_content, title, 28)
+	add_label(modal_content, LANG.t(title), 28)
 	overlay.show()
 
 func _modal_text(text: String) -> RichTextLabel:
@@ -174,7 +209,7 @@ func _modal_text(text: String) -> RichTextLabel:
 
 func _add_close() -> void:
 	var close := Button.new()
-	close.text = "Back"
+	close.text = LANG.t("Back")
 	close.custom_minimum_size.y = 34
 	close.pressed.connect(_close_modal)
 	modal_content.add_child(close)
@@ -215,15 +250,15 @@ func _read_friend_story(scene: String) -> void:
 	if friend.is_empty():
 		return
 	story_return = "chapters" if modal_page == "chapters" else "memories"
-	_open_modal(friend.name)
+	_open_modal(FRIENDS.text(friend, "name"))
 	modal_page = "story"
-	var body: String = friend.chapter + "\n\n" + friend.story
+	var body: String = FRIENDS.text(friend, "chapter") + "\n\n" + FRIENDS.text(friend, "story")
 	var transcript := JOURNEY.recorded_dialogue(scene)
 	if not transcript.is_empty():
-		body += "\n\n— RECORDED CONVERSATION —\n\n" + transcript
+		body += "\n\n" + LANG.t("— RECORDED CONVERSATION —") + "\n\n" + transcript
 	_modal_text(body)
 	var back := Button.new()
-	back.text = "Back to Chapters" if story_return == "chapters" else "Back to Memories"
+	back.text = LANG.t("Back to Chapters" if story_return == "chapters" else "Back to Memories")
 	back.custom_minimum_size.y = 34
 	back.pressed.connect(_return_from_story)
 	modal_content.add_child(back)
@@ -235,17 +270,32 @@ func _show_settings() -> void:
 	for entry in [["mute", "Mute audio"], ["fullscreen", "Fullscreen"], ["reduce_shake", "Reduce screen shake"]]:
 		var key: String = entry[0]
 		var toggle := CheckButton.new()
-		toggle.text = entry[1]
+		toggle.text = LANG.t(entry[1])
 		toggle.button_pressed = bool(cfg.get_value("settings", key, false))
 		toggle.toggled.connect(func(enabled: bool) -> void:
 			JOURNEY.set_preference(key, enabled)
 			JOURNEY.apply_preferences())
 		modal_content.add_child(toggle)
-	_modal_text("A / D or arrows: Move    Space: Jump\nJ: Umbrella strike / reflect foxfire (Chapter Three)\nW / Up + J: Upward strike (Chapter One)\nShift / K: Dodge    E: Listen    Ctrl: Fast-forward dialogue\n1: Equip umbrella / M: Memories (Chapter One)\nEsc: Pause    Q while paused: Main menu\n\nContinue Journey starts after your furthest completed chapter. Read stories or replay cleared chapters in Memories. Chapter Three dialogue is currently Chinese.")
+	# Named in both languages so it can be found whichever one is showing.
+	var language := Button.new()
+	language.text = "Language / 语言:  " + ("中文" if LANG.is_zh() else "English")
+	language.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	language.custom_minimum_size.y = 34
+	language.pressed.connect(_switch_language)
+	modal_content.add_child(language)
+	if LANG.is_zh():
+		_modal_text("A / D 或方向键：移动    空格：跳跃\nJ：挥伞 / 反弹狐火（第三章）\nW / 上 + J：上挑（第一章）\nShift：闪避    第二章新增：Shift 翻滚、L 旋伞、连按 J 三连击、空中 J 下劈、按住 J 再松开蓄力重击、下落时按住空格撑伞滑翔    K：撑开蚕丝伞防御（第一章之后）    E：倾听    Ctrl：快进对话\n1：装备伞 / M：记忆册（第一章）    B：随身之物\nEsc：暂停    暂停时按 Q：主菜单\n\n“继续旅程”会从你完成的最远一章之后开始。在“记忆”里可以阅读故事，或重玩已通关的章节。")
+	else:
+		_modal_text("A / D or arrows: Move    Space: Jump\nJ: Umbrella strike / reflect foxfire (Chapter Three)\nW / Up + J: Upward strike (Chapter One)\nShift: Dodge    New in Chapter Two: Shift roll, L umbrella spin, J-J-J combo, J in the air to plunge, hold then release J for a heavy thrust, hold Space while falling to glide    K: Guard with the silk umbrella (after Chapter One)    E: Listen    Ctrl: Fast-forward dialogue\n1: Equip umbrella / M: Memories (Chapter One)    B: Belongings\nEsc: Pause    Q while paused: Main menu\n\nContinue Journey starts after your furthest completed chapter. Read stories or replay cleared chapters in Memories.")
 	_add_close()
 
+func _switch_language() -> void:
+	LANG.use("en" if LANG.is_zh() else "zh")
+	# Rebuild the whole menu in the new language.
+	get_tree().reload_current_scene()
+
 func _begin_story() -> void:
-	_go_to("res://chapter0.tscn")
+	_go_to("res://scenes/opening.tscn")
 
 func _continue_journey() -> void:
 	_show_chapters()
@@ -278,7 +328,7 @@ func _go_to(scene: String) -> void:
 	var error := get_tree().change_scene_to_file(scene)
 	if error != OK:
 		leaving = false
-		status.text = "Could not open this chapter. Please try again."
+		status.text = LANG.t("Could not open this chapter. Please try again.")
 		status.show()
 		push_error("Scene change failed: %s" % error)
 

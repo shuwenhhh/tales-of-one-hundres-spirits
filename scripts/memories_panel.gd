@@ -5,8 +5,9 @@ signal selection_changed(scene: String)
 
 const JOURNEY := preload("res://scripts/journey_state.gd")
 const FRIENDS := preload("res://scripts/friend_stories.gd")
+const LANG := preload("res://scripts/lang.gd")
 const PAPER := preload("res://assets/ui/memories/parchment.png")
-const PORTRAITS := [preload("res://assets/ui/memories/umbrella.png"), preload("res://assets/ui/memories/grandmother.png"), preload("res://assets/ui/memories/peach.png"), preload("res://assets/ui/memories/qingyan.png"), preload("res://assets/ui/memories/faceless.png")]
+const PORTRAITS := [preload("res://assets/ui/memories/umbrella.png"), preload("res://assets/ui/memories/grandmother.png"), preload("res://assets/ui/memories/peach.png"), preload("res://assets/ui/memories/qingyan.png"), preload("res://assets/ui/memories/faceless.png"), preload("res://assets/chapter5/hiroki-pixel-laptop.png")]
 const INK := Color("302d2e")
 const VERMILION := Color("a74d36")
 const SCROLL_RECT := Rect2(38, 117, 884, 306)
@@ -89,7 +90,7 @@ func _ready() -> void:
 	_build_details()
 	close_button = _button(painting, "×", Rect2(845, 10, 26, 26), close_scroll)
 	close_button.add_theme_font_size_override("font_size", 23)
-	close_button.tooltip_text = "Close scroll"
+	close_button.tooltip_text = LANG.t("Close scroll")
 	close_button.grab_focus()
 	for index in range(FRIENDS.ENTRIES.size()):
 		if FRIENDS.ENTRIES[index].scene == initial_selection:
@@ -108,20 +109,23 @@ func _fit_stage() -> void:
 	stage.scale = Vector2.ONE * factor
 	stage.position = (size - Vector2(960, 540) * factor) / 2
 
+func _slot_width() -> float:
+	return (SCROLL_RECT.size.x - 14.0) / FRIENDS.ENTRIES.size()
+
 func _slot_x(index: int) -> float:
-	return 95.0 + index * 174.0
+	return 8.0 + (index + 0.5) * _slot_width()
 
 func _build_spirit(index: int) -> void:
 	var entry: Dictionary = FRIENDS.ENTRIES[index]
 	var cleared: bool = entry.scene in completed
 	var portrait := TextureRect.new()
-	portrait.texture = PORTRAITS[index]
+	portrait.texture = FRIENDS.portrait_texture(entry) if entry.has("portrait_region") else PORTRAITS[index]
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var target_height: float = [190, 184, 246, 250, 172][index]
-	var factor := minf(155.0 / portrait.texture.get_width(), target_height / portrait.texture.get_height())
+	var target_height: float = [190, 184, 246, 250, 172, 190][index]
+	var factor := minf((_slot_width() - 19.0) / portrait.texture.get_width(), target_height / portrait.texture.get_height())
 	portrait.size = portrait.texture.get_size() * factor
 	portrait.position = Vector2(_slot_x(index) - portrait.size.x / 2, 270 - portrait.size.y)
 	var shader := Shader.new()
@@ -134,7 +138,7 @@ func _build_spirit(index: int) -> void:
 	portraits.append(portrait)
 	portrait_rects.append(Rect2(portrait.position, portrait.size))
 	var plaque := Panel.new()
-	plaque.position = Vector2(index * 174 + 12, 47)
+	plaque.position = Vector2(index * _slot_width() + 12, 47)
 	plaque.size = Vector2(19, 100)
 	plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var plaque_style := StyleBoxFlat.new()
@@ -144,17 +148,19 @@ func _build_spirit(index: int) -> void:
 	plaque.add_theme_stylebox_override("panel", plaque_style)
 	painting.add_child(plaque)
 	plaques.append(plaque)
-	var short_name: String = ["UMBRELLA", "GRANDMA", "PEACH", "QINGYAN", "FACELESS"][index] if cleared else "???"
+	var short_name: String = LANG.t(["UMBRELLA", "GRANDMA", "PEACH", "QINGYAN", "FACELESS", "HIROKI"][index]) if cleared else "???"
+	if cleared and LANG.is_zh() and entry.scene == "res://chapter5.tscn":
+		short_name = "弘树"
 	var vertical_name := ""
 	for character in short_name:
 		vertical_name += character + "\n"
-	var name := _label(plaque, vertical_name.strip_edges(), Rect2(0, 3, 19, 94), 9, INK)
+	var name := _label(plaque, vertical_name.strip_edges(), Rect2(0, 3, 19, 94), 13 if LANG.is_zh() else 9, INK)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name.add_theme_constant_override("line_spacing", -2)
 	var button := Button.new()
-	button.position = Vector2(index * 174 + 12, 10)
-	button.size = Vector2(170, 278)
+	button.position = Vector2(index * _slot_width() + 12, 10)
+	button.size = Vector2(_slot_width() - 4.0, 278)
 	button.disabled = true
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -185,7 +191,7 @@ func _build_details() -> void:
 	description.add_theme_constant_override("line_separation", 3)
 	description.add_theme_color_override("default_color", INK)
 	details.add_child(description)
-	back_button = _button(details, "← Back", Rect2(740, 267, 88, 26), show_parade)
+	back_button = _button(details, LANG.t("← Back"), Rect2(740, 267, 88, 26), show_parade)
 	details.hide()
 
 func _focus_spirit(index: int) -> void:
@@ -202,8 +208,8 @@ func show_story(index: int) -> void:
 	story_surface.show()
 	var entry: Dictionary = FRIENDS.ENTRIES[index]
 	var cleared: bool = entry.scene in completed
-	name_label.text = entry.name if cleared else "Unknown Spirit"
-	description.text = entry.story if cleared else "This spirit's story is still hidden. Complete its chapter to reveal its portrait and hear its story."
+	name_label.text = FRIENDS.text(entry, "name") if cleared else LANG.t("Unknown Spirit")
+	description.text = FRIENDS.text(entry, "story") if cleared else LANG.t("This spirit's story is still hidden. Complete its chapter to reveal its portrait and hear its story.")
 	description.scroll_to_line(0)
 	for i in range(portraits.size()):
 		portraits[i].visible = i == index

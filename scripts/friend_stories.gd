@@ -1,5 +1,7 @@
 extends RefCounted
 
+const LANG := preload("res://scripts/lang.gd")
+
 # Append future friends here; use chapter scene paths as stable progress keys.
 const ENTRIES := [
 	{
@@ -45,8 +47,72 @@ const ENTRIES := [
 		"intro": "A small spirit greets each stranger with a different face.",
 		"summary": "A lollipop brought back the taste of a summer shared with friends.",
 		"story": "The spirit practiced every smile until it forgot what it liked. After the fight Xiaoyu bumped into it. It was still choosing an angry face when she offered it a lollipop. The sweetness recalled a summer with friends who already loved it. This time the smile came by itself."
+	},
+	{
+		"scene": "res://chapter5.tscn", "name": "Hiroki", "chapter": "THE LAST PLAYER",
+		"background": preload("res://assets/chapter5/cherry-tree-meadow-ground.png"),
+		"portrait": preload("res://assets/chapter5/hiroki-pixel-laptop.png"), "portrait_region": Rect2(358, 65, 733, 925),
+		"unlock_hint": "Clear Chapter 4", "role": "A boy looking for a second player",
+		"intro": "A boy beneath the cherry tree has been waiting for someone to try his game with him.",
+		"summary": "They played one round together. Hiroki saved it twice.",
+		"story": "Hiroki always meant to go out and play after he finished his work. Xiaoyu met what remained of him under the cherry tree. He invited her to play the game he had made. He caught her, laughed, and for a moment forgot he could not promise her another round. He saved the one they shared."
 	}
 ]
+
+# Chinese for the entries above, by scene and field.
+const ZH := {
+	"res://chapter0.tscn": {
+		"name": "伞妖", "chapter": "拾来的伞", "role": "一把旧蓝伞",
+		"intro": "大门紧闭的老宅外，有什么东西在木箱里敲个不停。",
+		"summary": "十滴雨，带回了一个熟悉的老声音。",
+		"story": "那户人家搬走时，蓝伞被留在了木箱里。它一直盼着再淋一次雨。小语替它接住了十滴雨。往后就算是晴天，她们也一起走。"
+	},
+	"res://chapter1.tscn": {
+		"name": "外婆", "chapter": "未见之春", "chapter_title": "无尽之丝", "role": "一只等待翅膀的蚕",
+		"intro": "雨里，一位老婆婆坐在纺车旁。她说自己烫得厉害，可她没有水壶，夜也很冷。",
+		"summary": "她结茧，是为了变成新的模样。还没见到天空，丝就被抽走了。小语留下来听她说完；外婆终于听见了雨声。",
+		"story": "外婆曾经是一只蚕。她结了茧，以为那是等翅膀长出来的小屋。可人们把茧放进滚水，抽走了丝。她始终没能看见外面的天。\n\n许久以后，那阵灼热的记忆仍然困着她。她坐在冷雨中的纺车旁，要雨再加把劲。她的恐惧化成白丝，在身边抽打。\n\n小语无法改变已经发生的事，也找不到能让它变得公平的话。可她还是听完了。等白丝安静下来，外婆终于分清了雨声和记忆里的水声。她请小语记住其他的蚕：它们也曾等着翅膀。"
+	},
+	"res://chapter2.tscn": {
+		"name": "桃花妖", "chapter": "桃花雨", "role": "守着一句没说出口的邀请",
+		"intro": "安静的井边，一位妖灵请小语别把水弄皱。花影底下，似乎还留着谁的倒影。",
+		"summary": "她想等花开得更好看些再开口。她想邀请的那个人，却不会再来了。水面动了的时候，小语说，愿意陪她坐一会儿。",
+		"story": "曾有一位客人到桃园里读诗。桃花妖躲在树后看着。每个傍晚，她都想请他明晚再来；每个傍晚，她又决定等花开得更好看一点。\n\n后来他不再来了。她把他的倒影留在静止的水里，仿佛一圈涟漪就会把他带走。她用花枝和风守着那片安静，说不出那句从未说出口的话。\n\n水终于动了。她承认，这一回留不住他了。小语没有许诺把他带回来，只说愿意在园子里陪她坐一会儿。桃花妖问了她的名字，然后祝她一路平安。"
+	},
+	"res://chapter3.tscn": {
+		"name": "青砚", "chapter": "狐嫁", "role": "细线边界上的蒙面引路人",
+		"intro": "下着雨的山路上，一个戴白狐面具的男人叫小语站住。一根红线漂到了她的鞋边。",
+		"summary": "小语只想找个地方避雨。青砚想把她拦在婚礼的边界之外。狐火安静下来了，红线却仍然通向前方。",
+		"story": "小语为了避雨，跟着一盏红灯笼往前走。青砚站在路中央，戴着白狐面具，手腕上缠着一段红线。他警告她，她闯进了不安全的地方。\n\n雨水把一根红线冲到她的鞋边。青砚说那是门槛，尽管连他自己也觉得太细了些。他出手，并不是因为她说错了话：他想在仪式把她拉得更深之前，先把她推出去。\n\n小语举起伞，挡住红线和狐火。火焰安静下来之后，山路和那场奇怪的婚礼还在。这次相遇只是青砚故事的开头；他面具后面的那些承诺，还等着被人明白。"
+	},
+	"res://chapter4.tscn": {
+		"name": "纸灯妖", "chapter": "借来的笑脸", "role": "一张借来的笑脸",
+		"intro": "一只小妖怪，对每个陌生人都换一张不同的脸。",
+		"summary": "一根棒棒糖，带回了和朋友们一起过的那个夏天的味道。",
+		"story": "这只妖怪把每一种笑都练熟了，却忘了自己喜欢什么。打完之后，小语不小心撞了它一下。它还在挑一张生气的脸，她已经递来一根棒棒糖。那股甜味让它想起一个夏天：那时的朋友们本来就喜欢它。这一回，笑是自己出来的。"
+	},
+	"res://chapter5.tscn": {
+		"name": "弘树", "chapter": "最后一个玩家", "unlock_hint": "通关第四章解锁", "role": "等待第二位玩家的少年",
+		"intro": "樱花树下的少年一直在等人来试试他的双人游戏。",
+		"summary": "他们一起玩了一局。弘树把那一局存了两遍。",
+		"story": "弘树总想着，等手上的事做完了，就能去找人玩。小语在樱花树下遇见了他留在代码里的身影。弘树请她玩自己做的游戏。他追上她，笑出了声，一时忘了他已经不能答应陪她再玩一局。于是他把这一局存了下来。"
+	}
+}
+
+# The entry's text in the chosen language.
+static func text(entry: Dictionary, field: String) -> String:
+	if LANG.is_zh() and ZH.has(entry.scene) and ZH[entry.scene].has(field):
+		return ZH[entry.scene][field]
+	return entry.get(field, "")
+
+static func portrait_texture(entry: Dictionary) -> Texture2D:
+	var texture: Texture2D = entry.portrait
+	if not entry.has("portrait_region"):
+		return texture
+	var cropped := AtlasTexture.new()
+	cropped.atlas = texture
+	cropped.region = entry.portrait_region
+	return cropped
 
 static func find(scene: String) -> Dictionary:
 	for entry in ENTRIES:

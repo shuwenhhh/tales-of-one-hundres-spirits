@@ -20,7 +20,7 @@ func shot(name: String) -> void:
 	root.get_texture().get_image().save_png("res://art_review/transitions/" + name + ".png")
 
 func run() -> void:
-	create_timer(15).timeout.connect(func() -> void: quit(2))
+	create_timer(40).timeout.connect(func() -> void: quit(2))
 	var transition_script = load("res://scripts/scene_transition.gd")
 	assert(transition_script.start(self, "res://does_not_exist.tscn") == ERR_FILE_NOT_FOUND)
 	assert(not root.has_node("ChapterTransition"))
@@ -111,6 +111,10 @@ func run() -> void:
 	assert(arriving.phase == "leaving")
 	hold_right(false)
 	while root.has_node("ChapterTransition"):
+		await process_frame
+	# The road between chapters shows first and moves on by itself.
+	assert(current_scene.scene_file_path == "res://scenes/interlude.tscn")
+	while current_scene == null or current_scene.scene_file_path != "res://chapter3.tscn" or root.has_node("ChapterTransition"):
 		await process_frame
 	assert(current_scene.scene_file_path == "res://chapter3.tscn" and current_scene.is_physics_processing())
 	print("PASS: chapter two also walks right into chapter three using the shared fade, with no extra key")

@@ -93,16 +93,27 @@ func run() -> void:
 		game._physics_process(1.0 / 60.0)
 		if game.resolve == game.MAX_RESOLVE - 2:
 			break
-	check(game.resolve == game.MAX_RESOLVE - 2 and game.evading and game.boss_state == "sidestep", "two real consecutive hits make Grandmother sidestep instead of flying away")
-	var evasion_start: Vector2 = game.boss
-	for i in range(60):
-		game._physics_process(1.0 / 60.0)
-	check(game.boss.y == game.FLOOR_Y and absf(game.boss.x - evasion_start.x) > 45, "pressure response retreats while preserving the ground fight")
+	check(game.resolve == game.MAX_RESOLVE - 2 and not game.evading, "two hits no longer force a retreat")
+	game.retry()
+	game.force_sets = true
+	game.invulnerable = 100
+	var observed: Array[String] = []
+	for frame in 1200:
+		game.update_boss(1.0 / 60.0)
+		if game.boss_state in ["diagonal_cast", "air_fire", "dash", "volley"] and game.boss_state not in observed:
+			observed.append(game.boss_state)
+		if game.boss_state in ["cast", "diagonal_cast", "volley"]:
+			game.respond_to_ground_hit()
+		if game.volley_shots == 3:
+			break
+	check(observed == ["diagonal_cast", "air_fire", "dash", "volley"] and game.volley_shots == 3, "opening shows all four attacks even under pressure")
+	game.force_sets = false
 	for wall in [95.0, 865.0]:
 		game.retry()
 		game.boss = Vector2(wall, game.FLOOR_Y)
 		game.player = Vector2(wall + (84 if wall == 95 else -84), game.FLOOR_Y)
 		game.enter_boss_state("recover")
+		game.respond_to_ground_hit()
 		game.respond_to_ground_hit()
 		game.respond_to_ground_hit()
 		check(game.evading and game.evasion_target_x == wall, "cornered boss avoids crossing the player at a wall")

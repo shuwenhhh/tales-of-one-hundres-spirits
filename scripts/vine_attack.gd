@@ -11,6 +11,7 @@ const ROOT_TEXTURE := preload("res://assets/chapter2/vine/vine_root.png")
 enum OriginMode { STAFF, GROUND }
 enum Stage { WARNING, EXTENDING, HOLDING, RETRACTING, DONE, RELAXING }
 @export var origin_mode: OriginMode = OriginMode.STAFF
+@export var ground_sweep := false
 @export_range(14,18,1) var segments := 16
 @export_range(10.0,22.0,0.5) var segment_length := 18.0
 @export_range(0.012,0.02,0.001) var segment_delay := 0.014
@@ -157,6 +158,8 @@ func advance(delta:float,player_center:Vector2,guard_center:Vector2 = Vector2(IN
 		remaining -= step
 
 func contact_on_vine(center: Vector2, radius: float) -> Vector2:
+	if is_inf(center.x):
+		return Vector2(INF, INF)
 	# Match the visible, tapered Line2D rather than treating only the fast tip as a weapon.
 	var visible: PackedVector2Array = line.points
 	for i in range(visible.size() - 1):
@@ -272,6 +275,10 @@ func _render_vine() -> void:
 
 func _draw() -> void:
 	if points.size()<2: return
+	if ground_sweep and stage == Stage.WARNING:
+		var start := Vector2(initial_anchor.x, ground_y - 3.0)
+		var finish := start + Vector2(attack_facing * max_length, 0)
+		draw_line(to_local(start), to_local(finish), Color(0.95, 0.66, 1.0, 0.55), 3.0)
 	for leaf in leaf_layout:
 		if leaf.station>growth: continue
 		var f:float = leaf.station*segments

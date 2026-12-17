@@ -2,6 +2,7 @@ extends Control
 
 # Shared presentation only: chapter scripts still own story events and branches.
 const FONT := preload("res://assets/chapter1/chinese.ttc")
+const LANG := preload("res://scripts/lang.gd")
 const IVORY := Color("e7dbc3")
 var name_label: Label
 var body_label: RichTextLabel
@@ -95,10 +96,17 @@ static func split_line(raw: String) -> Dictionary:
 		return {"speaker": raw.substr(0, colon).strip_edges(), "text": raw.substr(colon + 1).strip_edges()}
 	return {"speaker": "", "text": raw}
 
+# Merged source line -> the same lines merged in the language being shown.
+static var shown_lines: Dictionary = {}
+
+# The result stays in the source language, because chapters test its wording to
+# time story events; show_line() swaps in the other language when it is chosen.
 static func merge_lines(source: Array[String], keep_opening: int = 0, story_breaks: PackedStringArray = PackedStringArray()) -> Array[String]:
 	var result: Array[String] = []
+	var shown: Array[String] = []
 	for i in range(source.size()):
 		var current := split_line(source[i])
+		var translated := LANG.t(source[i])
 		if i >= keep_opening and not result.is_empty():
 			var previous := split_line(result[-1])
 			var separate: bool = false
@@ -106,19 +114,27 @@ static func merge_lines(source: Array[String], keep_opening: int = 0, story_brea
 				if current.text.begins_with(phrase) or previous.text.begins_with(phrase):
 					separate = true
 					break
-			var chinese: bool = current.speaker in ["小语", "外婆", "桃花妖", "青砚"] or source[i].begins_with("（")
+			var chinese := LANG.has_cjk(source[i])
 			var limit := 64 if chinese else 160
 			if not separate and previous.speaker == current.speaker and previous.text.length() + current.text.length() < limit:
 				result[-1] += ("" if chinese else " ") + current.text
+				shown[-1] += ("" if LANG.has_cjk(translated) else " ") + split_line(translated).text
 				continue
 		result.append(source[i])
+		shown.append(translated)
+	for i in result.size():
+		if shown[i] != result[i]:
+			shown_lines[result[i]] = shown[i]
+		else:
+			shown_lines.erase(result[i])
 	return result
 
 func show_line(raw: String) -> void:
+	raw = shown_lines.get(raw, LANG.t(raw))
 	var entry := split_line(raw)
 	speaker = entry.speaker
 	text = entry.text
-	var chinese: bool = speaker in ["小语", "外婆", "桃花妖", "青砚"] or raw.begins_with("（")
+	var chinese := LANG.has_cjk(raw)
 	name_label.text = speaker if not speaker.is_empty() else ("旁白" if chinese else "Narration")
 	var accent := Color("e8d2aa")
 	if speaker in ["Xiaoyu", "小语"]:
